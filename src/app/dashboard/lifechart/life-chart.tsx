@@ -56,7 +56,7 @@ interface AnalysisRow {
 
 interface MoodRow {
   day: string;
-  moodScore: number;
+  moodScore: number | null;
   energyScore: number | null;
   irritabilityScore: number | null;
   anxietyScore: number | null;
@@ -85,7 +85,6 @@ interface MoodPoint {
   energyScore: number | null;
   irritabilityScore: number | null;
   anxietyScore: number | null;
-  hasMood: boolean;
   notes: string | null;
   tags: string[];
   episodeState: string | null;
@@ -208,23 +207,20 @@ function UnusualDot({
   );
 }
 
-function MoodTooltip({ active, payload }: TooltipProps<MoodPoint>) {
+export function MoodTooltip({ active, payload }: TooltipProps<MoodPoint>) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
-  if (!p.hasMood || p.moodScore == null) {
-    return (
-      <ChartTooltipFrame title={dayLabel(p.day)}>
-        <p className="text-muted-foreground">No mood logged</p>
-      </ChartTooltipFrame>
-    );
-  }
   return (
     <ChartTooltipFrame title={dayLabel(p.day)} className="max-w-60">
-      <ChartTooltipRow
-        color={moodColor(p.moodScore)}
-        label="Mood"
-        value={`${formatMoodValue(p.moodScore)} · ${moodLabel(p.moodScore)}`}
-      />
+      {p.moodScore != null ? (
+        <ChartTooltipRow
+          color={moodColor(p.moodScore)}
+          label="Mood"
+          value={`${formatMoodValue(p.moodScore)} · ${moodLabel(p.moodScore)}`}
+        />
+      ) : (
+        <p className="text-muted-foreground">No mood logged</p>
+      )}
       {p.episodeState && p.episodeState !== "none" && (
         <ChartTooltipRow label="Episode" value={episodeLabel(p.episodeState)} />
       )}
@@ -359,7 +355,6 @@ export function LifeChart({
       energyScore: m?.energyScore ?? null,
       irritabilityScore: m?.irritabilityScore ?? null,
       anxietyScore: m?.anxietyScore ?? null,
-      hasMood: !!m,
       notes: m?.notes ?? null,
       tags: parseTags(m?.tags),
       episodeState: m?.episodeState ?? null,
@@ -410,7 +405,9 @@ export function LifeChart({
           <BarChart data={moodData} syncId={syncId}>
             <XAxis dataKey="day" hide />
             <YAxis domain={[-3, 3]} hide />
-            <Tooltip content={<MoodTooltip />} />
+            {/* Recharts drops empty values from the tooltip by default, which
+                would hide the note on a day without a mood. */}
+            <Tooltip content={<MoodTooltip />} filterNull={false} />
             <Bar dataKey="moodScore" minPointSize={3} shape={MoodBarShape} />
           </BarChart>
         </ResponsiveContainer>

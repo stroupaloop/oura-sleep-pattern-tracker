@@ -39,13 +39,13 @@ export function buildReminder(
   if (missingDoses.length > 0) {
     lines.push(`Not logged yet today: ${missingDoses.join(", ")}.`);
   }
-  if (!moodLogged) lines.push("Today's check-in hasn't been filled in yet.");
+  if (!moodLogged) lines.push("Today's mood check-in hasn't been filled in yet.");
   lines.push("It only takes a minute.");
 
   return {
     subject,
     html: `${lines.map((l) => `<p>${l}</p>`).join("")}<p><a href="${url}">Open the daily log</a></p>`,
     text: `${lines.join(" ")}\n\n${url}`,
-    sms: `${missingDoses.length > 0 ? `Meds not logged: ${missingDoses.join(", ")}. ` : ""}${!moodLogged ? "Check-in not filled in. " : ""}${url}`,
+    sms: `${missingDoses.length > 0 ? `Meds not logged: ${missingDoses.join(", ")}. ` : ""}${!moodLogged ? "Mood not logged. " : ""}${url}`,
   };
 }

@@ -116,4 +116,13 @@ describe("buildDailyLogAlert", () => {
     expect(alert.html).not.toContain("<b>X</b>");
     expect(alert.html).toContain("&lt;b&gt;X&lt;/b&gt;");
   });
+
+  it("says the mood was not rated rather than showing a number", () => {
+    const alert = buildDailyLogAlert({ ...BASE, moodScore: null });
+    expect(alert.text).toContain("Mood: Not rated\n");
+    expect(alert.html).toContain("Not rated");
+    expect(
+      buildDailyLogAlert({ ...BASE, moodScore: 0 }).text
+    ).toContain("Mood: 0 (scale -3 to +3)");
+  });
 });

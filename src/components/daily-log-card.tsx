@@ -42,7 +42,7 @@ interface DailyLogCardProps {
   initialDay: string;
   medications: Medication[];
   initialMood: {
-    moodScore: number;
+    moodScore: number | null;
     episodeState: string | null;
     tags: string | null;
     notes: string | null;
@@ -164,6 +164,10 @@ function DailyLogCardForDay({
     parseTags(initialMood?.tags)
   );
   const [notes, setNotes] = useState(initialMood?.notes ?? "");
+  const [savedNotes, setSavedNotes] = useState({
+    day: initialDay,
+    value: initialMood?.notes ?? "",
+  });
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -190,6 +194,7 @@ function DailyLogCardForDay({
       setEpisodeState(moodData?.episodeState ?? null);
       setSelectedTags(parseTags(moodData?.tags));
       setNotes(moodData?.notes ?? "");
+      setSavedNotes({ day, value: moodData?.notes ?? "" });
       if (moodData?.createdAt) {
         const d = new Date(moodData.createdAt * 1000);
         setLastSavedAt(d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
@@ -300,7 +305,6 @@ function DailyLogCardForDay({
   }
 
   async function toggleTag(tag: string) {
-    if (moodScore == null) return;
     const newTags = selectedTags.includes(tag)
       ? selectedTags.filter((t) => t !== tag)
       : [...selectedTags, tag];
@@ -324,7 +328,7 @@ function DailyLogCardForDay({
   }
 
   async function saveNotes() {
-    if (moodScore == null) return;
+    if (savedNotes.day === selectedDay && savedNotes.value === notes) return;
     setSaveError(null);
     try {
       const response = await fetch("/api/mood", {
@@ -336,6 +340,7 @@ function DailyLogCardForDay({
         }),
       });
       if (!response.ok) throw new Error("save failed");
+      setSavedNotes({ day: selectedDay, value: notes });
       showSaved();
     } catch {
       setSaveError("Notes were not saved. Please try again.");
@@ -417,11 +422,6 @@ function DailyLogCardForDay({
         <FormMessage kind="error">{saveError}</FormMessage>
 
         <div className={dense ? "space-y-3" : "space-y-4"}>
-          {moodScore == null && (
-            <p className="text-xs text-muted-foreground">
-              Choose a mood before adding an episode state, notes, or tags.
-            </p>
-          )}
           <div>
             <p className="mb-1.5 text-xs text-muted-foreground">Episode state</p>
             <div
@@ -434,7 +434,7 @@ function DailyLogCardForDay({
                   key={state.value}
                   pressed={episodeState === state.value}
                   onClick={() => saveEpisode(state.value)}
-                  disabled={loading || moodScore == null}
+                  disabled={loading}
                 >
                   {state.label}
                 </ToggleChip>
@@ -456,7 +456,7 @@ function DailyLogCardForDay({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               onBlur={saveNotes}
-              disabled={loading || moodScore == null}
+              disabled={loading}
               rows={dense ? 3 : 4}
               className={dense ? "min-h-20" : "min-h-24"}
             />
@@ -469,7 +469,7 @@ function DailyLogCardForDay({
                   key={tag}
                   pressed={selectedTags.includes(tag)}
                   onClick={() => toggleTag(tag)}
-                  disabled={loading || moodScore == null}
+                  disabled={loading}
                 >
                   {tag.replace("_", " ")}
                 </ToggleChip>

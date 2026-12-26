@@ -38,7 +38,11 @@ export async function GET(request: NextRequest) {
     );
     const appUrl = process.env.NEXTAUTH_URL ?? "https://your-app.vercel.app";
     const checkinUrl = `${appUrl}/dashboard/checkin`;
-    const reminder = buildReminder(notTaken, log.mood !== null, checkinUrl);
+    const reminder = buildReminder(
+      notTaken,
+      log.mood?.moodScore != null,
+      checkinUrl
+    );
 
     if (!reminder) {
       return NextResponse.json({ skipped: true, reason: "Meds and check-in already logged" });

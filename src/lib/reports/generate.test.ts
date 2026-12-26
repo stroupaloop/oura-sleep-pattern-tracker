@@ -223,7 +223,7 @@ function septemberDay(index: number) {
 
 function seedReportRows(options: {
   sleepHours: (index: number) => number | null;
-  moods: number[];
+  moods: (number | null)[];
 }) {
   const nights = Array.from({ length: 30 }, (_, i) => {
     const hours = options.sleepHours(i);
@@ -255,6 +255,20 @@ describe("generateReport", () => {
     expect(summary.moodMax).toBe(3);
     expect(summary.moodHighDays).toBe(10);
     expect(summary.moodLowDays).toBe(10);
+  });
+
+  it("counts only rated days, never an unrated entry as zero", async () => {
+    seedReportRows({ sleepHours: () => 7, moods: [2, null, 2, null] });
+
+    const { summary, dataCompleteness } = await generateReport(
+      "2026-09-01",
+      "2026-09-30"
+    );
+
+    expect(summary.avgMood).toBe(2);
+    expect(summary.moodEntries).toBe(2);
+    expect(summary.moodMin).toBe(2);
+    expect(dataCompleteness.moodDays).toBe(2);
   });
 
   it("leaves the mood range empty when nothing was logged", async () => {

@@ -15,7 +15,7 @@ export interface DailyLogAlertInput {
   email: string;
   day: string;
   today: string;
-  moodScore: number;
+  moodScore: number | null;
   episodeState: string | null;
   energyScore: number | null;
   irritabilityScore: number | null;
@@ -87,7 +87,12 @@ export function buildDailyLogAlert(input: DailyLogAlertInput): DailyLogAlert {
 
   const details: [string, string][] = [
     ["Who", input.email],
-    ["Mood", `${formatMoodScore(input.moodScore)} (scale -3 to +3)`],
+    [
+      "Mood",
+      input.moodScore === null
+        ? "Not rated"
+        : `${formatMoodScore(input.moodScore)} (scale -3 to +3)`,
+    ],
     ["Episode state", episode],
     ...(scores.length > 0
       ? [["Also", scores.join(" · ")] as [string, string]]

@@ -20,40 +20,25 @@ export async function POST(req: NextRequest) {
     }
     const { day, fields } = parsed;
     const now = Math.floor(Date.now() / 1000);
-    const [existing] = await db
-      .select({ id: dailyMood.id })
-      .from(dailyMood)
-      .where(eq(dailyMood.day, day))
-      .limit(1);
+    const written = Object.values(fields).some((value) => value !== null)
+      ? await db
+          .insert(dailyMood)
+          .values({ day, ...fields, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({
+            target: dailyMood.day,
+            set: { ...fields, updatedAt: now },
+          })
+          .returning({ id: dailyMood.id })
+      : // Clearing fields never starts an entry, so an empty day stays empty.
+        await db
+          .update(dailyMood)
+          .set({ ...fields, updatedAt: now })
+          .where(eq(dailyMood.day, day))
+          .returning({ id: dailyMood.id });
 
-    if (existing) {
-      await db
-        .update(dailyMood)
-        .set({ ...fields, updatedAt: now })
-        .where(eq(dailyMood.id, existing.id));
-    } else {
-      if (fields.moodScore === undefined) {
-        return NextResponse.json(
-          { error: "Choose a mood before adding other details" },
-          { status: 400 }
-        );
-      }
-      await db.insert(dailyMood).values({
-        day,
-        moodScore: fields.moodScore,
-        energyScore: fields.energyScore ?? null,
-        irritabilityScore: fields.irritabilityScore ?? null,
-        anxietyScore: fields.anxietyScore ?? null,
-        sleepSubjective: fields.sleepSubjective ?? null,
-        notes: fields.notes ?? null,
-        tags: fields.tags ?? null,
-        episodeState: fields.episodeState ?? null,
-        createdAt: now,
-        updatedAt: now,
-      });
+    if (written.length > 0) {
+      queueDailyLogAlert({ day, savedAt: now, email: user.email });
     }
-
-    queueDailyLogAlert({ day, savedAt: now, email: user.email });
 
     return NextResponse.json({ success: true, savedAt: new Date(now * 1000).toISOString() });
   } catch (error) {

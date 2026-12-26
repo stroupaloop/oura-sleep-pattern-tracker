@@ -284,7 +284,12 @@ export async function generateReport(
         // A zero-step day is a day the ring was off, not a still one.
         value != null && Number.isFinite(value) && value > 0
     );
-  const mood = summarizeMood(moodRows.map((r) => r.moodScore));
+  const mood = summarizeMood(
+    // A day can hold a note or tags without a mood rating.
+    moodRows
+      .map((r) => r.moodScore)
+      .filter((score): score is number => score !== null)
+  );
 
   const medAdherence = summarizeRecordedMedicationLogs(medRows, medLogRows);
 
@@ -333,10 +338,10 @@ export async function generateReport(
     medicationAdherence: medAdherence,
     dataCompleteness: {
       ouraDays: measuredOuraDays,
-      moodDays: moodRows.length,
+      moodDays: mood.entries,
       totalDays,
       ouraRate: totalDays > 0 ? measuredOuraDays / totalDays : 0,
-      moodRate: totalDays > 0 ? moodRows.length / totalDays : 0,
+      moodRate: totalDays > 0 ? mood.entries / totalDays : 0,
     },
   };
 }

@@ -103,7 +103,7 @@ function buildMedTouched(
 }
 
 interface ExistingMood {
-  moodScore: number;
+  moodScore: number | null;
   energyScore: number | null;
   irritabilityScore: number | null;
   anxietyScore: number | null;
@@ -223,6 +223,8 @@ function MoodFormForDay({
       classifyMedicationLogsForEditing(medications, existingMedLogs)
         .unclassifiedLegacyCount
   );
+  const [hasEntry, setHasEntry] = useState(existingMood !== null);
+  const [moodSaved, setMoodSaved] = useState(existingMood?.moodScore != null);
   const [showOptional, setShowOptional] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -249,6 +251,8 @@ function MoodFormForDay({
       const loadedScores = optionalScoresOf(moodData);
       setScores(loadedScores);
       setSavedScores(loadedScores);
+      setHasEntry(moodData !== null);
+      setMoodSaved(moodData?.moodScore != null);
 
       if (moodData) {
         setMoodScore(moodData.moodScore ?? null);
@@ -303,8 +307,19 @@ function MoodFormForDay({
     loadDayData(newDay);
   }
 
+  const hasDetails =
+    moodScore !== null ||
+    episodeState !== null ||
+    notes.trim() !== "" ||
+    selectedTags.length > 0 ||
+    Object.values(scores).some((score) => score !== null);
+  const hasMedAnswer = Object.values(medTouched).some((slots) =>
+    Object.values(slots).some(Boolean)
+  );
+  const canSave = hasEntry || hasDetails || hasMedAnswer;
+
   async function handleSubmit() {
-    if (moodScore === null) return;
+    if (!canSave) return;
     setSaving(true);
     setError(null);
     const failed: string[] = [];
@@ -314,15 +329,18 @@ function MoodFormForDay({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           day: selectedDay,
-          moodScore,
+          ...(moodScore !== null && { moodScore }),
           ...changedOptionalScores(scores, savedScores),
           notes: notes || null,
           tags: selectedTags,
           episodeState: episodeState ?? null,
         }),
       });
-      if (moodRes.ok) setSavedScores(scores);
-      else failed.push("mood");
+      if (moodRes.ok) {
+        setSavedScores(scores);
+        setHasEntry(hasEntry || hasDetails);
+        setMoodSaved(moodScore !== null);
+      } else failed.push("check-in");
 
       async function saveMedLog(medId: number, slot: string | null, taken: boolean, label: string) {
         const res = await fetch("/api/medications/log", {
@@ -400,9 +418,9 @@ function MoodFormForDay({
         </FormMessage>
       </div>
 
-      {/* Held back until today's answers are in, so the model's flag cannot
+      {/* Held back until today's mood is saved, so the model's flag cannot
           steer the self-report. */}
-      {episodePattern && isToday && lastSavedAt && (
+      {episodePattern && isToday && moodSaved && (
         <PatternStatus
           pattern={episodePattern}
           latestCheckedDay={null}
@@ -418,7 +436,7 @@ function MoodFormForDay({
           role="status"
         >
           <p>
-            Your mood data has been recorded for {formatShortDate(selectedDay)}.
+            Your check-in has been recorded for {formatShortDate(selectedDay)}.
           </p>
           <Button
             type="button"
@@ -460,142 +478,138 @@ function MoodFormForDay({
             )}
           </Panel>
 
-          {moodScore !== null && (
-            <>
-              <Panel
-                id="checkin-episode"
-                title="Episode State"
-                description="Optional self-report used as retrospective context, not as an input to the wearable pattern score."
-              >
-                <div
-                  className="flex flex-wrap gap-2"
-                  role="group"
-                  aria-label="Optional episode-state self-report"
+          <Panel
+            id="checkin-episode"
+            title="Episode State"
+            description="Optional self-report used as retrospective context, not as an input to the wearable pattern score."
+          >
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Optional episode-state self-report"
+            >
+              {EPISODE_STATES.map((ep) => (
+                <ToggleChip
+                  key={ep.value}
+                  pressed={episodeState === ep.value}
+                  onClick={() => setEpisodeState(episodeState === ep.value ? null : ep.value)}
                 >
-                  {EPISODE_STATES.map((ep) => (
-                    <ToggleChip
-                      key={ep.value}
-                      pressed={episodeState === ep.value}
-                      onClick={() => setEpisodeState(episodeState === ep.value ? null : ep.value)}
-                    >
-                      {ep.label}
-                    </ToggleChip>
-                  ))}
-                </div>
-              </Panel>
+                  {ep.label}
+                </ToggleChip>
+              ))}
+            </div>
+          </Panel>
 
-              <details
-                open={showOptional}
-                onToggle={(event) => setShowOptional(event.currentTarget.open)}
-                className="group rounded-xl border bg-card"
-              >
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground md:px-5 [&::-webkit-details-marker]:hidden">
-                  <span>
-                    {showOptional ? "Hide" : "Show"} optional details (energy,
-                    irritability, anxiety, sleep quality)
-                  </span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-                  />
-                </summary>
-                <div className="space-y-4 border-t px-4 py-4 md:px-5">
-                  <p className="text-xs text-muted-foreground">
-                    Answer only what you want to. Anything left as Not set
-                    isn&apos;t saved.
-                  </p>
-                  {OPTIONAL_SCORES.map(({ key, label, low, high }) => (
-                    <ScoreSlider
-                      key={key}
-                      label={label}
-                      low={low}
-                      high={high}
-                      value={scores[key]}
-                      disabled={loadingDay}
-                      onChange={(value) =>
-                        setScores((prev) => ({ ...prev, [key]: value }))
-                      }
-                    />
-                  ))}
-                </div>
-              </details>
-
-              <Panel id="checkin-notes" title="Notes">
-                <Textarea
-                  aria-label="Notes"
-                  placeholder="Any notes? (optional)"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={4}
-                  className="min-h-24"
+          <details
+            open={showOptional}
+            onToggle={(event) => setShowOptional(event.currentTarget.open)}
+            className="group rounded-xl border bg-card"
+          >
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm text-muted-foreground transition-colors hover:text-foreground md:px-5 [&::-webkit-details-marker]:hidden">
+              <span>
+                {showOptional ? "Hide" : "Show"} optional details (energy,
+                irritability, anxiety, sleep quality)
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+              />
+            </summary>
+            <div className="space-y-4 border-t px-4 py-4 md:px-5">
+              <p className="text-xs text-muted-foreground">
+                Answer only what you want to. Anything left as Not set
+                isn&apos;t saved.
+              </p>
+              {OPTIONAL_SCORES.map(({ key, label, low, high }) => (
+                <ScoreSlider
+                  key={key}
+                  label={label}
+                  low={low}
+                  high={high}
+                  value={scores[key]}
+                  disabled={loadingDay}
+                  onChange={(value) =>
+                    setScores((prev) => ({ ...prev, [key]: value }))
+                  }
                 />
-              </Panel>
+              ))}
+            </div>
+          </details>
 
-              <Panel id="checkin-tags" title="Tags">
-                <div className="flex flex-wrap gap-2">
-                  {TAGS.map((tag) => (
-                    <ToggleChip
-                      key={tag}
-                      pressed={selectedTags.includes(tag)}
-                      onClick={() =>
-                        setSelectedTags((prev) =>
-                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-                        )
-                      }
-                    >
-                      {tag.replace("_", " ")}
-                    </ToggleChip>
-                  ))}
-                </div>
-              </Panel>
+          <Panel id="checkin-notes" title="Notes">
+            <Textarea
+              aria-label="Notes"
+              placeholder="Any notes? (optional)"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={4}
+              className="min-h-24"
+            />
+          </Panel>
 
-              {dayMedications.length > 0 && (
-                <Panel id="checkin-medications" title="Medications">
-                  <MedicationDoseGroups
-                    medications={dayMedications}
-                    checks={medChecks}
-                    disabled={saving || loadingDay}
-                    onCheckedChange={(dose, checked) => {
-                      setMedChecks((prev) => ({
-                        ...prev,
-                        [dose.medId]: {
-                          ...(prev[dose.medId] ?? {}),
-                          [dose.slotKey]: checked,
-                        },
-                      }));
-                      setMedTouched((prev) => ({
-                        ...prev,
-                        [dose.medId]: {
-                          ...(prev[dose.medId] ?? {}),
-                          [dose.slotKey]: true,
-                        },
-                      }));
-                    }}
-                  />
-                  {unclassifiedLegacyCount > 0 && (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      {unclassifiedLegacyCount} legacy medication{" "}
-                      {unclassifiedLegacyCount === 1
-                        ? "record has"
-                        : "records have"}{" "}
-                      an unknown dose-slot classification.{" "}
-                      {unclassifiedLegacyCount === 1 ? "It is" : "They are"}{" "}
-                      retained in reports but not editable here.
-                    </p>
-                  )}
-                </Panel>
+          <Panel id="checkin-tags" title="Tags">
+            <div className="flex flex-wrap gap-2">
+              {TAGS.map((tag) => (
+                <ToggleChip
+                  key={tag}
+                  pressed={selectedTags.includes(tag)}
+                  onClick={() =>
+                    setSelectedTags((prev) =>
+                      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                    )
+                  }
+                >
+                  {tag.replace("_", " ")}
+                </ToggleChip>
+              ))}
+            </div>
+          </Panel>
+
+          {dayMedications.length > 0 && (
+            <Panel id="checkin-medications" title="Medications">
+              <MedicationDoseGroups
+                medications={dayMedications}
+                checks={medChecks}
+                disabled={saving || loadingDay}
+                onCheckedChange={(dose, checked) => {
+                  setMedChecks((prev) => ({
+                    ...prev,
+                    [dose.medId]: {
+                      ...(prev[dose.medId] ?? {}),
+                      [dose.slotKey]: checked,
+                    },
+                  }));
+                  setMedTouched((prev) => ({
+                    ...prev,
+                    [dose.medId]: {
+                      ...(prev[dose.medId] ?? {}),
+                      [dose.slotKey]: true,
+                    },
+                  }));
+                }}
+              />
+              {unclassifiedLegacyCount > 0 && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {unclassifiedLegacyCount} legacy medication{" "}
+                  {unclassifiedLegacyCount === 1
+                    ? "record has"
+                    : "records have"}{" "}
+                  an unknown dose-slot classification.{" "}
+                  {unclassifiedLegacyCount === 1 ? "It is" : "They are"}{" "}
+                  retained in reports but not editable here.
+                </p>
               )}
-
-              <div className="space-y-3">
-                <FormMessage kind="error" className="text-center">
-                  {error}
-                </FormMessage>
-                <Button onClick={handleSubmit} disabled={saving || loadingDay} className="w-full">
-                  {saving ? "Saving..." : "Save Check-in"}
-                </Button>
-              </div>
-            </>
+            </Panel>
           )}
+
+          <div className="space-y-3">
+            <FormMessage kind="error" className="text-center">
+              {error}
+            </FormMessage>
+            <Button onClick={handleSubmit} disabled={saving || loadingDay || !canSave} className="w-full">
+              {saving ? "Saving..." : "Save Check-in"}
+            </Button>
+          </div>
         </>
       )}
     </div>

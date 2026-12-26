@@ -101,4 +101,19 @@ describe("MoodForm", () => {
     expect(html).toContain("How were you feeling on Thu, Jan 15?");
     expect(html).not.toMatch(/>[^<]*\d{4}-\d{2}-\d{2}[^<]*</);
   });
+
+  it("shows the whole form before a mood is chosen, with nothing to save yet", () => {
+    const html = render(null);
+    expect(html).toContain('aria-label="Notes"');
+    expect(html).toContain(">travel<");
+    expect(html).toContain("Show optional details");
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Save Check-in</);
+  });
+
+  it("can save an entry that has a note and no mood", () => {
+    const html = render({ ...MOOD, moodScore: null, tags: null, episodeState: null, notes: "long day" });
+    expect(html).toContain("long day");
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Save Check-in</);
+    expect(html).not.toMatch(/aria-label="[−+]?\d: [^"]+"[^>]*aria-pressed="true"/);
+  });
 });
