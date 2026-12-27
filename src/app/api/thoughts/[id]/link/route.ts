@@ -7,6 +7,7 @@ import { isAuthorEmail } from "@/lib/access";
 import { isProductionDeployment } from "@/lib/visit-alert-policy";
 import { getNowUnixSeconds } from "@/lib/date-utils";
 import { recordLinkClick } from "@/lib/link-clicks";
+import { logServerError } from "@/lib/server-error";
 
 /**
  * Follows a thought's link for a signed-in reader, counting the open on the
@@ -61,7 +62,7 @@ export async function GET(
     // Recorded after the redirect goes out, so the link opens without waiting.
     after(() =>
       recordLinkClick(click).catch((error) => {
-        console.error("Failed to record link click:", error);
+        logServerError("Failed to record link click", error);
       })
     );
   }

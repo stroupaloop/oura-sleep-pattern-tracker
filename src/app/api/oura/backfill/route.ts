@@ -5,14 +5,16 @@ import { getTodayET } from "@/lib/date-utils";
 import { loadOuraGrant } from "@/lib/oura/client";
 import { measureBackfillCoverage } from "@/lib/oura/backfill-coverage";
 import { runOuraSyncPipeline } from "@/lib/oura/sync-pipeline";
+import { isCronRequest } from "@/lib/cron-auth";
+import { logServerError, serverErrorResponse } from "@/lib/server-error";
+import { parseBackfillDays } from "@/lib/request-input";
 
 // A 90-day backfill plus a full pattern-history recompute takes about a
 // minute; heart-rate writes are batched to keep it well inside this.
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
-  const cronAuth = request.headers.get("authorization");
-  const isCron = process.env.CRON_SECRET && cronAuth === `Bearer ${process.env.CRON_SECRET}`;
+  const isCron = isCronRequest(request);
   let userEmail: string | null | undefined = null;
   if (!isCron) {
     const session = await auth();
@@ -25,8 +27,13 @@ export async function POST(request: NextRequest) {
     userEmail = session.user.email;
   }
 
-  const body = await request.json().catch(() => ({}));
-  const days = Math.min(Number(body.days) || 90, 365);
+  const days = parseBackfillDays(await request.json().catch(() => null));
+  if (days === null) {
+    return NextResponse.json(
+      { error: "days must be a whole number from 1 to 365" },
+      { status: 400 }
+    );
+  }
 
   const endDate = getTodayET();
   const startDate = format(
@@ -49,20 +56,12 @@ export async function POST(request: NextRequest) {
         measureBackfillCoverage(startDate, endDate, granted, includePrivate)
       )
       .catch((error) => {
-        console.error("Backfill coverage error:", error);
+        logServerError("Backfill coverage error", error);
         return null;
       });
 
     return NextResponse.json({ ...result, coverage });
   } catch (error) {
-    console.error("Backfill error:", error);
-    return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : String(error),
-        startDate,
-        endDate,
-      },
-      { status: 500 }
-    );
+    return serverErrorResponse("Backfill error", error, { startDate, endDate });
   }
 }

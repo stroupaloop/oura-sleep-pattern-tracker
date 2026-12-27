@@ -12,6 +12,7 @@ import {
   isReminderHour,
   parseReminderDestination,
 } from "@/lib/reminder-destination";
+import { serverErrorResponse } from "@/lib/server-error";
 
 export async function GET() {
   const user = await requireApiUser();
@@ -22,10 +23,7 @@ export async function GET() {
     const rows = await db.select().from(notificationSettings);
     return NextResponse.json(rows);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("GET /api/settings/notifications failed", error);
   }
 }
 
@@ -69,10 +67,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("POST /api/settings/notifications failed", error);
   }
 }
 
@@ -109,10 +104,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("PUT /api/settings/notifications failed", error);
   }
 }
 
@@ -132,9 +124,6 @@ export async function DELETE(req: NextRequest) {
     await db.delete(notificationSettings).where(eq(notificationSettings.id, Number(id)));
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("DELETE /api/settings/notifications failed", error);
   }
 }

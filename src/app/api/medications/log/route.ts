@@ -10,6 +10,7 @@ import {
 } from "@/lib/medication-log";
 import { slotsForMedication } from "@/lib/medication-schedule";
 import { getTodayET } from "@/lib/date-utils";
+import { serverErrorResponse } from "@/lib/server-error";
 
 export async function POST(req: NextRequest) {
   const user = await requireApiUser();
@@ -122,10 +123,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("POST /api/medications/log failed", error);
   }
 }
 
@@ -156,9 +154,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ logs: rows });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("GET /api/medications/log failed", error);
   }
 }

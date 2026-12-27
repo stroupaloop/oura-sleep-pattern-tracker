@@ -5,6 +5,7 @@ import { eq, gte, lte, and } from "drizzle-orm";
 import { requireApiUser, unauthorizedResponse } from "@/lib/api-auth";
 import { parseMoodWrite } from "@/lib/mood-write";
 import { queueDailyLogAlert } from "@/lib/notifications/daily-log-notify";
+import { serverErrorResponse } from "@/lib/server-error";
 
 // The daily-log alert waits out a quiet period after the response is sent.
 export const maxDuration = 300;
@@ -42,10 +43,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, savedAt: new Date(now * 1000).toISOString() });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("POST /api/mood failed", error);
   }
 }
 
@@ -76,9 +74,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(rows);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("GET /api/mood failed", error);
   }
 }

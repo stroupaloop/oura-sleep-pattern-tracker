@@ -6,6 +6,7 @@ import {
   ouraConnectionAlertsEnabled,
   shouldSendOuraConnectionAlert,
 } from "@/lib/notifications/oura-connection-alert";
+import { logServerError } from "@/lib/server-error";
 
 /**
  * Emails the alert recipient after a failed scheduled sync when the run of
@@ -30,6 +31,6 @@ export async function notifyOuraConnectionFailure(): Promise<void> {
     });
     await sendEmail(recipient, alert.subject, alert.html, { text: alert.text });
   } catch (error) {
-    console.error("Failed to send Oura connection alert:", error);
+    logServerError("Failed to send Oura connection alert", error);
   }
 }

@@ -5,6 +5,7 @@ import { requireApiUser, unauthorizedResponse } from "@/lib/api-auth";
 import { isAuthorEmail } from "@/lib/access";
 import { parseThoughtWrite } from "@/lib/thoughts-write";
 import { getTodayET } from "@/lib/date-utils";
+import { logServerError } from "@/lib/server-error";
 
 export async function POST(req: NextRequest) {
   const user = await requireApiUser();
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to record thought:", error);
+    logServerError("Failed to record thought", error);
     return NextResponse.json(
       { error: "Failed to record thought" },
       { status: 500 }

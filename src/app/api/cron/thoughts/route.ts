@@ -9,6 +9,8 @@ import {
   planThoughtsForDay,
   type SchedulePlanOptions,
 } from "@/lib/thoughts-schedule";
+import { isCronRequest } from "@/lib/cron-auth";
+import { logServerError } from "@/lib/server-error";
 
 function numberFromEnv(name: string, fallback: number): number {
   const raw = Number(process.env[name]);
@@ -39,10 +41,7 @@ function scheduleOptions(): SchedulePlanOptions | null {
 }
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -112,7 +111,7 @@ export async function GET(request: NextRequest) {
       inserted,
     });
   } catch (error) {
-    console.error("Failed to generate thoughts:", error);
+    logServerError("Failed to generate thoughts", error);
     return NextResponse.json(
       { error: "Failed to generate thoughts" },
       { status: 500 }

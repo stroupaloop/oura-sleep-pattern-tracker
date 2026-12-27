@@ -6,6 +6,7 @@ import {
   loadFallbackSetting,
   saveFallbackSetting,
 } from "@/lib/thoughts-fallback-setting";
+import { logServerError } from "@/lib/server-error";
 
 export async function PUT(req: NextRequest) {
   const user = await requireApiUser();
@@ -30,7 +31,7 @@ export async function PUT(req: NextRequest) {
     );
     return NextResponse.json(await loadFallbackSetting());
   } catch (error) {
-    console.error("Failed to save the automatic thought switch:", error);
+    logServerError("Failed to save the automatic thought switch", error);
     return NextResponse.json({ error: "Could not save" }, { status: 500 });
   }
 }

@@ -386,10 +386,6 @@ export async function computeCyclePredictions(): Promise<CycleComputationOutcome
     db.select().from(restModePeriods),
   ]);
 
-  console.log(
-    `[cycle] Readiness rows with temperatureDeviation: ${tempRows.length}, rest periods: ${restRows.length}`
-  );
-
   const excludedDays = buildRestModeDaySet(restRows, cutoff, todayStr);
 
   const temps: TempPoint[] = tempRows.map((r) => ({
@@ -397,16 +393,7 @@ export async function computeCyclePredictions(): Promise<CycleComputationOutcome
     temperatureDelta: r.temperatureDelta!,
   }));
 
-  const outcome = evaluateCycleTemperatures(temps, excludedDays, todayStr);
-  if (outcome.state === "insufficient_data") {
-    console.log(
-      `[cycle] Insufficient consecutive temperature data: ${outcome.longestEligibleTemperatureRun}/${REQUIRED_ELIGIBLE_TEMPERATURE_RUN} required. Retaining prior results.`
-    );
-    return outcome;
-  }
-
-  console.log(`[cycle] Thermal shifts detected: ${outcome.cycles.length}`);
-  return outcome;
+  return evaluateCycleTemperatures(temps, excludedDays, todayStr);
 }
 
 export async function runCyclePredictions(

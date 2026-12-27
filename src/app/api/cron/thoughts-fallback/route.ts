@@ -10,6 +10,8 @@ import {
   fallbackPingDue,
 } from "@/lib/thoughts-fallback";
 import { loadFallbackSetting } from "@/lib/thoughts-fallback-setting";
+import { isCronRequest } from "@/lib/cron-auth";
+import { logServerError } from "@/lib/server-error";
 
 /**
  * Logs a "thought of you" when nothing has been logged for a random 6-12
@@ -18,10 +20,7 @@ import { loadFallbackSetting } from "@/lib/thoughts-fallback-setting";
  * in Settings; THOUGHTS_FALLBACK_ENABLED=0 still overrides that.
  */
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -88,7 +87,7 @@ export async function GET(request: NextRequest) {
       inserted: result.rowsAffected ?? 0,
     });
   } catch (error) {
-    console.error("Failed to log fallback thought:", error);
+    logServerError("Failed to log fallback thought", error);
     return NextResponse.json(
       { error: "Failed to log fallback thought" },
       { status: 500 }

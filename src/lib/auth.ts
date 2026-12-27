@@ -24,6 +24,7 @@ import {
   isSensitiveEmail,
   isPrimarySensitiveEmail,
 } from "@/lib/access";
+import { logServerError } from "@/lib/server-error";
 
 function getAdapter() {
   if (!db) throw new Error("Database not initialized – check TURSO_DATABASE_URL");
@@ -171,7 +172,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async signIn({ user, isNewUser }) {
       // A failed alert must not fail the sign-in.
       await sendSignInAlert(user.email, Boolean(isNewUser)).catch((error) => {
-        console.error("Failed to send sign-in alert:", error);
+        logServerError("Failed to send sign-in alert", error);
       });
     },
   },

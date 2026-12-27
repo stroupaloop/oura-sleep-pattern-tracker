@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GENERIC_ERROR } from "@/lib/server-error";
 
 const mocks = vi.hoisted(() => ({
   calls: [] as string[],
@@ -171,7 +172,7 @@ describe("runOuraSyncPipeline", () => {
     });
 
     expect(result.failedSteps).toEqual([
-      { step: "pattern_checks", message: "check broke" },
+      { step: "pattern_checks", message: GENERIC_ERROR },
     ]);
     expect(mocks.calls).toContain("signals");
   });
@@ -185,7 +186,7 @@ describe("runOuraSyncPipeline", () => {
     expect(mocks.calls).toEqual(["renew", "core", "private", "cycles", "analysis", "signals"]);
     expect(result.status).toBe("partial");
     expect(result.failedSteps).toEqual([
-      { step: "private_sync", message: "private broke" },
+      { step: "private_sync", message: GENERIC_ERROR },
     ]);
     expect(result.analysis).toEqual(ANALYSIS);
   });
