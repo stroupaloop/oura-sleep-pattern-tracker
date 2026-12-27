@@ -30,7 +30,7 @@ import { missingOuraScopes } from "@/lib/oura/oauth";
 import { formatOuraScopeList } from "@/lib/oura/scope-labels";
 import { loadOuraConnectionHealth } from "@/lib/oura/connection-health-data";
 import { PageHeader } from "@/components/page-header";
-import { isAdminEmail } from "@/lib/access";
+import { canManageReminders, isAdminEmail } from "@/lib/access";
 import { loadFallbackSetting } from "@/lib/thoughts-fallback-setting";
 
 function savedPresetOf(config: DetectionConfigValues): SensitivityPreset | null {
@@ -124,13 +124,15 @@ export default async function SettingsPage() {
         <MedicationSettings />
       </Panel>
 
-      <Panel
-        id="notifications"
-        title="Notification Preferences"
-        description="Reminders by email or SMS, sent only if a dose due by then or the day's check-in is not logged yet."
-      >
-        <NotificationSettings />
-      </Panel>
+      {canManageReminders(session?.user?.email) && (
+        <Panel
+          id="notifications"
+          title="Notification Preferences"
+          description="Reminders by email or SMS, sent only if a dose due by then or the day's check-in is not logged yet."
+        >
+          <NotificationSettings />
+        </Panel>
+      )}
 
       {fallbackSetting && (
         <Panel

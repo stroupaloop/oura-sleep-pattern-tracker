@@ -56,8 +56,8 @@ function LoginForm() {
         <CardHeader>
           <CardTitle>Check your email</CardTitle>
           <CardDescription>
-            A sign-in link has been sent to{sentTo ? <> <strong>{sentTo}</strong></> : " your email address"}. Click the link
-            to log in.
+            If {sentTo ? <strong>{sentTo}</strong> : "your email address"} has access, a sign-in link is on its way. Click
+            the link to log in.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

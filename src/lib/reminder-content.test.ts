@@ -25,4 +25,10 @@ describe("buildReminder", () => {
     expect(r?.subject).toBe("Time for today's daily log");
     expect(r?.text).toContain("check-in");
   });
+
+  it("escapes medication names in the email", () => {
+    const r = buildReminder(['<a href="https://evil.test">x</a>'], true, "u");
+    expect(r?.html).not.toContain("<a href=\"https://evil.test");
+    expect(r?.html).toContain("&lt;a href=");
+  });
 });

@@ -1,7 +1,9 @@
 export const dynamic = "force-dynamic";
 
 import { requireUser } from "@/lib/require-user";
+import { redirect } from "next/navigation";
 import { desc, sql } from "drizzle-orm";
+import { isAdminEmail } from "@/lib/access";
 import { db } from "@/lib/db";
 import { siteVisits } from "@/lib/db/schema";
 import { APP_TIME_ZONE } from "@/lib/date-utils";
@@ -25,7 +27,8 @@ function formatWhen(unixSeconds: number): string {
 }
 
 export default async function VisitsPage() {
-  await requireUser();
+  const user = await requireUser();
+  if (!isAdminEmail(user.email)) redirect("/dashboard");
   const [rows, totals] = await Promise.all([
     db
       .select()

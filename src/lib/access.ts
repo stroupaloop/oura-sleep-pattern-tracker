@@ -27,6 +27,12 @@ export function getAllowedEmails(): string[] {
   return parseEmailList(process.env.ALLOWED_EMAILS);
 }
 
+/** An empty list admits nobody, so a missing setting cannot open the app. */
+export function isAllowedEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return getAllowedEmails().includes(email.toLowerCase());
+}
+
 export function isSensitiveEmail(
   email: string | null | undefined
 ): boolean {
@@ -87,4 +93,9 @@ export function getAdminEmails(): string[] {
 export function isAdminEmail(email: string | null | undefined): boolean {
   if (!email) return false;
   return getAdminEmails().includes(email.toLowerCase());
+}
+
+/** Who sees and changes where reminders, which name medications, are sent. */
+export function canManageReminders(email: string | null | undefined): boolean {
+  return isSensitiveEmail(email) || isAuthorEmail(email) || isAdminEmail(email);
 }

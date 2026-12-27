@@ -78,6 +78,8 @@ export type MedicationUpdatePlan =
     }
   | { ok: false; error: string; status: 400 | 409 };
 
+const MAX_TEXT_LENGTH = 200;
+
 function hasOwn(value: object, key: string): boolean {
   return Object.hasOwn(value, key);
 }
@@ -171,6 +173,12 @@ function parseOptionalText(
   const normalized = value.trim();
   if (key === "name" && normalized.length === 0) {
     return { ok: false, error: "name must be a non-empty string" };
+  }
+  if (normalized.length > MAX_TEXT_LENGTH) {
+    return {
+      ok: false,
+      error: `${key} must be ${MAX_TEXT_LENGTH} characters or fewer`,
+    };
   }
   return {
     ok: true,

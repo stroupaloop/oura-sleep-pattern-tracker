@@ -24,7 +24,6 @@ const navLinks = [
   { href: "/dashboard/checkin", label: "Check-in" },
   { href: "/dashboard/reports", label: "Reports" },
   { href: "/dashboard/methodology", label: "Methodology" },
-  { href: "/dashboard/visits", label: "Visits" },
   { href: "/dashboard/settings", label: "Settings" },
   { href: "/", label: "Public page" },
 ];
@@ -38,12 +37,14 @@ export function isCurrentPath(pathname: string | null, href: string): boolean {
 const linkClass =
   "flex min-h-10 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-foreground";
 
-export function MobileNav({ email, isSensitive }: { email?: string | null; isSensitive?: boolean }) {
+export function MobileNav({ email, isSensitive, isAdmin }: { email?: string | null; isSensitive?: boolean; isAdmin?: boolean }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const links = isSensitive
-    ? [...navLinks, { href: "/dashboard/private", label: "Private" }]
-    : navLinks;
+  const links = [
+    ...navLinks,
+    ...(isAdmin ? [{ href: "/dashboard/visits", label: "Visits" }] : []),
+    ...(isSensitive ? [{ href: "/dashboard/private", label: "Private" }] : []),
+  ];
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

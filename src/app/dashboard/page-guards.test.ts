@@ -23,7 +23,7 @@ describe("dashboard page guards", () => {
       const source = readFileSync(join(root, page), "utf8");
       const body = source.slice(source.indexOf("export default async function"));
       expect(body).toMatch(
-        /^export default async function \w+\([\s\S]*?\) \{\n {2}(await requireUser\(\);|const session = await auth\(\);\n {2}if \(!session\?\.user\) redirect\("\/login"\);)/
+        /^export default async function \w+\([\s\S]*?\) \{\n {2}((?:const user = )?await requireUser\(\);|const session = await auth\(\);\n {2}if \(!session\?\.user\) redirect\("\/login"\);)/
       );
     }
   );

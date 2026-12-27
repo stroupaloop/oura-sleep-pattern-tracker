@@ -3,6 +3,7 @@ import {
   decideAlert,
   isLikelyBot,
   isProductionDeployment,
+  limitAnonymousTraffic,
 } from "./visit-alert-policy";
 
 const IPHONE =
@@ -96,5 +97,24 @@ describe("isProductionDeployment", () => {
     expect(isProductionDeployment({ nodeEnv: "production" })).toBe(true);
     expect(isProductionDeployment({ nodeEnv: "development" })).toBe(false);
     expect(isProductionDeployment({})).toBe(false);
+  });
+});
+
+describe("limitAnonymousTraffic", () => {
+  const quiet = { visits: 0, visitsFromIp: 0, alerts: 0, alertsFromIp: 0 };
+
+  it("lets ordinary traffic through", () => {
+    expect(limitAnonymousTraffic(quiet)).toEqual({ record: true, alert: true });
+  });
+
+  it("stops alerts from one address before stopping everyone's", () => {
+    expect(limitAnonymousTraffic({ ...quiet, alertsFromIp: 3 }).alert).toBe(false);
+    expect(limitAnonymousTraffic({ ...quiet, alerts: 9 }).alert).toBe(true);
+    expect(limitAnonymousTraffic({ ...quiet, alerts: 10 }).alert).toBe(false);
+  });
+
+  it("stops recording a flood", () => {
+    expect(limitAnonymousTraffic({ ...quiet, visitsFromIp: 60 }).record).toBe(false);
+    expect(limitAnonymousTraffic({ ...quiet, visits: 500 }).record).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import type { DoseSlot } from "@/lib/medication-schedule";
+import { escapeHtml } from "@/lib/notifications/visit-alert";
 
 const SLOT_DUE_HOUR: Record<DoseSlot, number> = {
   morning: 0,
@@ -44,7 +45,7 @@ export function buildReminder(
 
   return {
     subject,
-    html: `${lines.map((l) => `<p>${l}</p>`).join("")}<p><a href="${url}">Open the daily log</a></p>`,
+    html: `${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("")}<p><a href="${escapeHtml(url)}">Open the daily log</a></p>`,
     text: `${lines.join(" ")}\n\n${url}`,
     sms: `${missingDoses.length > 0 ? `Meds not logged: ${missingDoses.join(", ")}. ` : ""}${!moodLogged ? "Check-in not filled in. " : ""}${url}`,
   };
