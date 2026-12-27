@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Auth, type AuthConfig } from "@auth/core";
 import { OuraRequestError } from "@/lib/oura/contracts";
-import { GENERIC_ERROR, serverErrorResponse } from "./server-error";
+import {
+  GENERIC_ERROR,
+  logAuthError,
+  logServerError,
+  serverErrorResponse,
+} from "./server-error";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -34,5 +40,64 @@ describe("serverErrorResponse", () => {
         error: error.message,
       });
     }
+  });
+});
+
+describe("sign-in errors", () => {
+  async function loggedByFailingLookup(logger?: AuthConfig["logger"]) {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const unused = async () => null;
+    const adapter = {
+      createUser: unused,
+      getUser: unused,
+      getUserByEmail: unused,
+      getUserByAccount: unused,
+      updateUser: unused,
+      linkAccount: unused,
+      createSession: unused,
+      updateSession: unused,
+      deleteSession: unused,
+      getSessionAndUser: async () => {
+        throw new Error(
+          "Failed query: select * from user where email = ?\nparams: person@example.com,hashed-token"
+        );
+      },
+    };
+    await Auth(
+      new Request("http://localhost/api/auth/session", {
+        headers: { cookie: "authjs.session-token=synthetic" },
+      }),
+      {
+        secret: "synthetic",
+        trustHost: true,
+        basePath: "/api/auth",
+        providers: [],
+        session: { strategy: "database" },
+        adapter: adapter as unknown as AuthConfig["adapter"],
+        logger,
+      }
+    );
+    return log.mock.calls.flat().join("\n");
+  }
+
+  it("keeps query values out of the log when a session lookup fails", async () => {
+    expect(await loggedByFailingLookup()).toContain("hashed-token");
+    vi.restoreAllMocks();
+
+    const logged = await loggedByFailingLookup({ error: logAuthError });
+    expect(logged).toContain("Failed query: select * from user");
+    expect(logged).not.toContain("hashed-token");
+    expect(logged).not.toContain("person@example.com");
+  });
+
+  it("masks addresses and phone numbers in provider errors", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    logServerError(
+      "Send",
+      new Error('Resend error 422: {"to":"person@example.com","sms":"+12125550123"}')
+    );
+    const logged = log.mock.calls.flat().join("\n");
+    expect(logged).toContain("Resend error 422");
+    expect(logged).toContain('"to":"[email]","sms":"[phone]"');
   });
 });

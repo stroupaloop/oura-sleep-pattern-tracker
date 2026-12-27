@@ -24,7 +24,7 @@ import {
   isSensitiveEmail,
   isPrimarySensitiveEmail,
 } from "@/lib/access";
-import { logServerError } from "@/lib/server-error";
+import { logAuthError, logServerError } from "@/lib/server-error";
 
 function getAdapter() {
   if (!db) throw new Error("Database not initialized – check TURSO_DATABASE_URL");
@@ -126,6 +126,7 @@ async function tooManyRecentLinks(
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
+  logger: { error: logAuthError },
   secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   adapter: process.env.TURSO_DATABASE_URL ? getAdapter() : undefined,
   providers: [

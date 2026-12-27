@@ -1,15 +1,10 @@
 import { handlers } from "@/lib/auth";
+import { logServerError } from "@/lib/server-error";
 
 export const dynamic = "force-dynamic";
 
 function authErrorResponse(method: "GET" | "POST", error: unknown) {
-  const isProduction = process.env.NODE_ENV === "production";
-
-  if (isProduction) {
-    console.error(`[AUTH ${method} ERROR] Authentication request failed`);
-  } else {
-    console.error(`[AUTH ${method} ERROR]`, error);
-  }
+  logServerError(`Auth ${method} request failed`, error);
 
   return new Response(
     JSON.stringify({ error: "Authentication request failed" }),
