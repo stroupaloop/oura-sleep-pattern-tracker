@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { desc, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { siteVisits } from "@/lib/db/schema";
@@ -24,6 +25,7 @@ function formatWhen(unixSeconds: number): string {
 }
 
 export default async function VisitsPage() {
+  await requireUser();
   const [rows, totals] = await Promise.all([
     db
       .select()

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { db } from "@/lib/db";
 import { oauthTokens, syncLog, users } from "@/lib/db/schema";
 import { desc } from "drizzle-orm";
@@ -48,6 +49,7 @@ function savedPresetOf(config: DetectionConfigValues): SensitivityPreset | null 
 }
 
 export default async function SettingsPage() {
+  await requireUser();
   const session = await auth();
   const tokens = await db.select().from(oauthTokens).limit(1);
   const isConnected = tokens.length > 0;

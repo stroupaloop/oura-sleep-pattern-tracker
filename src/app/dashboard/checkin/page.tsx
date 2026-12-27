@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { db } from "@/lib/db";
 import {
   dailyMood,
@@ -16,6 +17,7 @@ import { summarizeEpisodePattern } from "@/lib/episode-pattern";
 import { PageHeader } from "@/components/page-header";
 
 export default async function CheckinPage() {
+  await requireUser();
   const today = getTodayET();
   const fourteenDaysAgo = shiftIsoDay(today, -13) ?? today;
 

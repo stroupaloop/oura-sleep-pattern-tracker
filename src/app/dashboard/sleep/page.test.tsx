@@ -23,6 +23,7 @@ import { shiftIsoDay } from "@/lib/date-utils";
 import SleepPage from "./page";
 import { SleepCalendar } from "./sleep-calendar";
 
+vi.mock("@/lib/require-user", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/db", async () => {
   const { createClient } = await import("@libsql/client");
   const { drizzle } = await import("drizzle-orm/libsql");

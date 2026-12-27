@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import Link from "next/link";
 import { Activity, Eye } from "lucide-react";
 import { auth } from "@/lib/auth";
@@ -29,6 +30,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ page?: string | string[] }>;
 }) {
+  await requireUser();
   const [session, params] = await Promise.all([auth(), searchParams]);
   const isAuthor = isAuthorEmail(session?.user?.email);
   const today = getTodayET();

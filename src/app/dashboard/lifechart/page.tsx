@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { db } from "@/lib/db";
 import { dailyAnalysis, dailyMood, episodeAssessments } from "@/lib/db/schema";
 import { gte, lte, and } from "drizzle-orm";
@@ -29,6 +30,7 @@ interface Props {
 const RANGE_PRESETS = presetsFor(["30d", "90d", "180d", "1y", "all"]);
 
 export default async function LifeChartPage({ searchParams }: Props) {
+  await requireUser();
   const params = await searchParams;
   const today = getTodayET();
   const requested = resolveDateRange(params, { today, defaultToken: "90d" });
