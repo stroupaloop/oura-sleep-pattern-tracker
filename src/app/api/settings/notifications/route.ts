@@ -2,11 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notificationSettings } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { requireApiUser, unauthorizedResponse } from "@/lib/api-auth";
+import {
+  forbiddenResponse,
+  requireApiUser,
+  unauthorizedResponse,
+} from "@/lib/api-auth";
+import { canManageReminders } from "@/lib/access";
+import {
+  isReminderHour,
+  parseReminderDestination,
+} from "@/lib/reminder-destination";
 
 export async function GET() {
   const user = await requireApiUser();
   if (!user) return unauthorizedResponse();
+  if (!canManageReminders(user.email)) return forbiddenResponse();
 
   try {
     const rows = await db.select().from(notificationSettings);
@@ -22,6 +32,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await requireApiUser();
   if (!user) return unauthorizedResponse();
+  if (!canManageReminders(user.email)) return forbiddenResponse();
 
   try {
     const body = await req.json();
@@ -34,9 +45,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "type must be email or sms" }, { status: 400 });
     }
 
+    const parsed = parseReminderDestination(type, destination);
+    if (!parsed) {
+      return NextResponse.json(
+        {
+          error:
+            type === "email"
+              ? "Enter a valid email address"
+              : "Enter a phone number with its country code, like +12125550123",
+        },
+        { status: 400 }
+      );
+    }
+    const hour = reminderHour ?? 22;
+    if (!isReminderHour(hour)) {
+      return NextResponse.json({ error: "reminderHour must be 0 to 23" }, { status: 400 });
+    }
+
     const now = Math.floor(Date.now() / 1000);
     await db.run(
-      sql`INSERT INTO notification_settings (type, destination, enabled, reminder_hour, created_at) VALUES (${type}, ${destination}, 1, ${reminderHour ?? 22}, ${now})`
+      sql`INSERT INTO notification_settings (type, destination, enabled, reminder_hour, created_at) VALUES (${type}, ${parsed}, 1, ${hour}, ${now})`
     );
 
     return NextResponse.json({ success: true });
@@ -51,6 +79,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const user = await requireApiUser();
   if (!user) return unauthorizedResponse();
+  if (!canManageReminders(user.email)) return forbiddenResponse();
 
   try {
     const body = await req.json();
@@ -62,7 +91,12 @@ export async function PUT(req: NextRequest) {
 
     const updates: Record<string, number> = {};
     if (enabled !== undefined) updates.enabled = enabled ? 1 : 0;
-    if (reminderHour !== undefined) updates.reminderHour = reminderHour;
+    if (reminderHour !== undefined) {
+      if (!isReminderHour(reminderHour)) {
+        return NextResponse.json({ error: "reminderHour must be 0 to 23" }, { status: 400 });
+      }
+      updates.reminderHour = reminderHour;
+    }
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: "No fields to update" }, { status: 400 });
@@ -85,6 +119,7 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await requireApiUser();
   if (!user) return unauthorizedResponse();
+  if (!canManageReminders(user.email)) return forbiddenResponse();
 
   try {
     const { searchParams } = new URL(req.url);

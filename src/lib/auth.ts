@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Resend from "next-auth/providers/resend";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { sendEmail } from "@/lib/notifications/email";
 import { buildSignInEmail } from "@/lib/notifications/signin-email";
@@ -17,8 +18,8 @@ import {
   verificationTokens,
 } from "@/lib/db/schema";
 import {
-  getAllowedEmails,
   getAuthorEmail,
+  isAllowedEmail,
   isAuthorEmail,
   isSensitiveEmail,
   isPrimarySensitiveEmail,
@@ -96,6 +97,32 @@ async function sendSignInAlert(
   await sendEmail(recipient, alert.subject, alert.html, { text: alert.text });
 }
 
+const LINK_REQUESTED_PATH =
+  "/api/auth/verify-request?provider=resend&type=email";
+const LINK_LIMIT = 5;
+const LINK_WINDOW_MS = 15 * 60 * 1000;
+
+/** Every link lives equally long, so its expiry also says when it was made. */
+async function tooManyRecentLinks(
+  identifier: string,
+  expires: Date
+): Promise<boolean> {
+  const rows = await db
+    .select({ links: sql<number>`count(*)` })
+    .from(verificationTokens)
+    .where(
+      and(
+        eq(verificationTokens.identifier, identifier),
+        gt(
+          verificationTokens.expires,
+          new Date(expires.getTime() - LINK_WINDOW_MS)
+        )
+      )
+    );
+  // The link being requested may already be stored, hence > rather than >=.
+  return Number(rows[0]?.links ?? 0) > LINK_LIMIT;
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
@@ -106,7 +133,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       from: process.env.EMAIL_FROM ?? "noreply@resend.dev",
       // Replaces Auth.js's default link-only template, which scores badly
       // as spam coming from a low-volume sender.
-      async sendVerificationRequest({ identifier, url }) {
+      async sendVerificationRequest({ identifier, url, expires }) {
+        if (await tooManyRecentLinks(identifier, expires)) return;
         const { host } = new URL(url);
         const { subject, html, text } = buildSignInEmail({ url, host });
         await sendEmail(identifier, subject, html, {
@@ -117,13 +145,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    signIn({ user }) {
-      if (!user.email) return false;
-      const allowedEmails = getAllowedEmails();
-      if (allowedEmails.length === 0) {
-        return process.env.NODE_ENV !== "production";
-      }
-      return allowedEmails.includes(user.email.toLowerCase());
+    signIn({ user, email }) {
+      if (isAllowedEmail(user.email)) return true;
+      // Asking for a link gets the same answer either way, so the form does
+      // not reveal who has access. No link is created or sent.
+      return email?.verificationRequest ? LINK_REQUESTED_PATH : false;
+    },
+    // Runs on every session read, so removing an address from the allowlist
+    // ends its access at once instead of when the session expires.
+    session({ session, user }) {
+      return {
+        expires: session.expires,
+        user: isAllowedEmail(user.email)
+          ? {
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              image: user.image,
+            }
+          : undefined,
+      } as typeof session;
     },
   },
   events: {
