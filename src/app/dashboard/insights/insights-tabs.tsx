@@ -106,7 +106,7 @@ interface WorkoutRow {
 
 interface MoodRow {
   day: string;
-  moodScore: number;
+  moodScore: number | null;
   energyScore: number | null;
   irritabilityScore: number | null;
   anxietyScore: number | null;
@@ -278,10 +278,10 @@ export function InsightsTabs({
       xLabel: "Mood (-3 to +3)",
       yLabel: "HRV (ms)",
       data: analysis
-        .filter((a) => a.avgHrv != null && moodMap.has(a.day))
+        .filter((a) => a.avgHrv != null && moodMap.get(a.day)?.moodScore != null)
         .map((a) => ({
           day: a.day,
-          x: moodMap.get(a.day)!.moodScore,
+          x: moodMap.get(a.day)!.moodScore!,
           y: a.avgHrv!,
           anomalyDirection: a.isAnomaly ? a.anomalyDirection : null,
         })),
@@ -291,10 +291,14 @@ export function InsightsTabs({
       xLabel: "Mood (-3 to +3)",
       yLabel: "Sleep (h)",
       data: analysis
-        .filter((a) => a.totalSleepMinutes != null && moodMap.has(a.day))
+        .filter(
+          (a) =>
+            a.totalSleepMinutes != null &&
+            moodMap.get(a.day)?.moodScore != null
+        )
         .map((a) => ({
           day: a.day,
-          x: moodMap.get(a.day)!.moodScore,
+          x: moodMap.get(a.day)!.moodScore!,
           y: +(a.totalSleepMinutes! / 60).toFixed(1),
           anomalyDirection: a.isAnomaly ? a.anomalyDirection : null,
         })),

@@ -154,7 +154,11 @@ export async function computeDataAvailability(
       })
       .from(dailyMood)
       .where(
-        and(gte(dailyMood.day, startDate), lte(dailyMood.day, today))
+        and(
+          gte(dailyMood.day, startDate),
+          lte(dailyMood.day, today),
+          isNotNull(dailyMood.moodScore)
+        )
       )
       .then((rows) => rows[0]),
     db

@@ -170,7 +170,7 @@ export const dailyResilience = sqliteTable("daily_resilience", {
 export const dailyMood = sqliteTable("daily_mood", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   day: text("day").notNull().unique(),
-  moodScore: integer("mood_score").notNull(),
+  moodScore: integer("mood_score"),
   energyScore: integer("energy_score"),
   irritabilityScore: integer("irritability_score"),
   anxietyScore: integer("anxiety_score"),

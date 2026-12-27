@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DailyLogCard } from "./daily-log-card";
@@ -11,12 +12,15 @@ const MEDS = [
 ];
 const MOOD = { moodScore: 2, episodeState: "depressive", tags: null, notes: "hello" };
 
-function render(dense: boolean) {
+function render(
+  dense: boolean,
+  initialMood: ComponentProps<typeof DailyLogCard>["initialMood"] = MOOD
+) {
   return renderToStaticMarkup(
     <DailyLogCard
       initialDay="2026-09-27"
       medications={MEDS}
-      initialMood={MOOD}
+      initialMood={initialMood}
       initialMedLogs={[]}
       dense={dense}
     />
@@ -76,5 +80,15 @@ describe("DailyLogCard", () => {
     const html = render(true);
     expect(html).toContain(" · High");
     expect(html).toContain('title="290mcg"');
+  });
+
+  it("leaves notes, episode state and tags open before a mood is chosen", () => {
+    for (const mood of [null, { ...MOOD, moodScore: null }]) {
+      const html = render(false, mood);
+      expect(html).toContain('id="daily-log-notes"');
+      expect(html).not.toMatch(/<(button|textarea)[^>]*\sdisabled=""[^>]*(daily-log-notes|aria-pressed)/);
+      expect(html).not.toMatch(/<(button|textarea)[^>]*(daily-log-notes|aria-pressed)[^>]*\sdisabled=""/);
+      expect(html).not.toContain("Choose a mood before");
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LifeChart } from "./life-chart";
+import { LifeChart, MoodTooltip } from "./life-chart";
 
 describe("LifeChart context", () => {
   it("defines the mood and personal-baseline z-score scales", () => {
@@ -48,5 +48,29 @@ describe("LifeChart context", () => {
     expect(html).toContain("Jul 29, 2026 · Tags: travel");
     expect(html).toContain("Jul 30, 2026 · Warning pattern flag");
     expect(html).toContain("Pattern flags and tags by day");
+  });
+
+  it("shows the note on a day without a mood", () => {
+    const html = renderToStaticMarkup(
+      createElement(MoodTooltip, {
+        active: true,
+        payload: [
+          {
+            payload: {
+              day: "2026-07-29",
+              moodScore: null,
+              energyScore: null,
+              irritabilityScore: null,
+              anxietyScore: null,
+              notes: "long day",
+              tags: [],
+              episodeState: null,
+            },
+          },
+        ],
+      })
+    );
+    expect(html).toContain("No mood logged");
+    expect(html).toContain("long day");
   });
 });
