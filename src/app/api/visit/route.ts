@@ -12,6 +12,7 @@ import {
 } from "@/lib/visit-alert-policy";
 import { buildVisitAlert } from "@/lib/notifications/visit-alert";
 import { sendEmail } from "@/lib/notifications/email";
+import { logServerError } from "@/lib/server-error";
 
 const VISITOR_COOKIE = "sv_id";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -181,14 +182,14 @@ export async function POST(req: NextRequest) {
         });
         // A failed alert must not fail the visit log.
         await sendEmail(recipient, alert.subject, alert.html).catch((error) => {
-          console.error("Failed to send visit alert:", error);
+          logServerError("Failed to send visit alert", error);
         });
       }
     }
 
     return response;
   } catch (error) {
-    console.error("Failed to record visit:", error);
+    logServerError("Failed to record visit", error);
     const failed = NextResponse.json({ tracked: false }, { status: 500 });
     // Keep the visitor id even if the write failed, so the next visit is not
     // counted as a brand-new visitor.

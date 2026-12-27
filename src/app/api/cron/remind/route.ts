@@ -8,12 +8,20 @@ import { buildReminder, dueSlotsAt } from "@/lib/reminder-content";
 import { sendEmail } from "@/lib/notifications/email";
 import { sendSms } from "@/lib/notifications/sms";
 import { getTodayET } from "@/lib/date-utils";
+import { isCronRequest } from "@/lib/cron-auth";
+import { serverErrorResponse } from "@/lib/server-error";
+
+/** Provider replies can repeat the address or number, so keep only the status. */
+function describeSendFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  return (
+    /^(Resend|Twilio) error \d+/.exec(message)?.[0] ??
+    (message.startsWith("Missing ") ? message : "send failed")
+  );
+}
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -80,14 +88,18 @@ export async function GET(request: NextRequest) {
           type: recipient.type,
           destination: recipient.destination,
           success: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: describeSendFailure(error),
         });
       }
     }
 
     const failed = results.filter((r) => !r.success);
     if (failed.length > 0) {
-      console.error("Remind cron send failures:", JSON.stringify(failed));
+      console.error(
+        `Remind cron send failures: ${failed
+          .map((result) => `${result.type} (${result.error})`)
+          .join(", ")}`
+      );
     }
     console.log(
       `Remind cron: hour=${currentEtHour} missing=${notTaken.length} sent=${results.length - failed.length} failed=${failed.length}`
@@ -97,10 +109,6 @@ export async function GET(request: NextRequest) {
       { status: failed.length === 0 ? 200 : 502 }
     );
   } catch (error) {
-    console.error("Remind cron error:", error);
-    return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return serverErrorResponse("Remind cron error", error, { success: false });
   }
 }

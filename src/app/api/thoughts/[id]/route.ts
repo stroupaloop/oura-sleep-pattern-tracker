@@ -7,6 +7,7 @@ import { isAuthorEmail } from "@/lib/access";
 import { parseThoughtEdit } from "@/lib/thoughts-write";
 import { getNowUnixSeconds } from "@/lib/date-utils";
 import { unixToEtDay } from "@/lib/thoughts-schedule";
+import { logServerError } from "@/lib/server-error";
 
 async function requireAuthor() {
   const user = await requireApiUser();
@@ -69,7 +70,7 @@ export async function PATCH(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to edit thought:", error);
+    logServerError("Failed to edit thought", error);
     return NextResponse.json({ error: "Failed to save" }, { status: 500 });
   }
 }
@@ -94,7 +95,7 @@ export async function DELETE(
     }
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to delete thought:", error);
+    logServerError("Failed to delete thought", error);
     return NextResponse.json({ error: "Failed to delete" }, { status: 500 });
   }
 }

@@ -5,6 +5,7 @@ import {
   rankRecentReactions,
   type ThoughtReaction,
 } from "@/lib/reaction-emojis";
+import { logServerError } from "@/lib/server-error";
 
 export async function loadRecentReactions(email: string): Promise<string[]> {
   const usage = await db
@@ -18,7 +19,7 @@ export async function loadRecentReactions(email: string): Promise<string[]> {
     .groupBy(thoughtReactions.emoji)
     .orderBy(desc(sql`count(*)`))
     .catch((error) => {
-      console.error("Failed to load recent reactions:", error);
+      logServerError("Failed to load recent reactions", error);
       return [];
     });
   return rankRecentReactions(
@@ -48,7 +49,7 @@ export async function loadReactionsFor(
     .where(inArray(thoughtReactions.thoughtId, thoughtIds))
     .orderBy(thoughtReactions.createdAt)
     .catch((error) => {
-      console.error("Failed to load reactions:", error);
+      logServerError("Failed to load reactions", error);
       return null;
     });
   if (!rows) return null;

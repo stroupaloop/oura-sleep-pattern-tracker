@@ -5,6 +5,7 @@ import { encryptOuraToken } from "@/lib/oura/token-crypto";
 import { db } from "@/lib/db";
 import { oauthTokens } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { logServerError } from "@/lib/server-error";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -80,7 +81,7 @@ export async function GET(request: NextRequest) {
     });
     return response;
   } catch (err) {
-    console.error("Oura OAuth callback error:", err);
+    logServerError("Oura OAuth callback error", err);
     return NextResponse.redirect(
       new URL("/dashboard/settings?error=token_exchange", request.url)
     );

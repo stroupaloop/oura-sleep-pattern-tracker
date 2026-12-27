@@ -10,12 +10,11 @@ import {
   isOuraDatasetGranted,
   toOuraSyncWarning,
 } from "@/lib/oura/contracts";
+import { isCronRequest } from "@/lib/cron-auth";
+import { logServerError } from "@/lib/server-error";
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -55,7 +54,7 @@ export async function GET(request: NextRequest) {
       errorMessage: formatOuraSyncWarnings([warning]),
       createdAt: now,
     });
-    console.error("HR sync cron error:", error);
+    logServerError("HR sync cron error", error);
     return NextResponse.json(
       { success: false, error: "Heart-rate sync failed", warning },
       { status: 500 }

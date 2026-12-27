@@ -13,6 +13,7 @@ import {
   dailyLogAlertsEnabled,
   isLatestLogSave,
 } from "@/lib/notifications/daily-log-alert";
+import { logServerError } from "@/lib/server-error";
 
 async function sendIfStillLatest(
   day: string,
@@ -94,7 +95,7 @@ export function queueDailyLogAlert(input: {
   after(() =>
     sendIfStillLatest(input.day, input.savedAt, email, recipient).catch(
       (error) => {
-        console.error("Failed to send daily log alert:", error);
+        logServerError("Failed to send daily log alert", error);
       }
     )
   );

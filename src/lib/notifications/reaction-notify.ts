@@ -6,6 +6,7 @@ import { getAuthorEmail, isAuthorEmail } from "@/lib/access";
 import { isProductionDeployment } from "@/lib/visit-alert-policy";
 import { sendEmail } from "@/lib/notifications/email";
 import { buildReactionAlert } from "@/lib/notifications/reaction-alert";
+import { logServerError } from "@/lib/server-error";
 
 /** A burst of reactions inside this window goes out as one email. */
 export const REACTION_QUIET_SECONDS = 120;
@@ -91,7 +92,7 @@ export function queueReactionAlert(input: { email: string; savedAt: number }) {
 
   after(() =>
     sendIfStillLatest(input.email, input.savedAt, recipient).catch((error) => {
-      console.error("Failed to send reaction alert:", error);
+      logServerError("Failed to send reaction alert", error);
     })
   );
 }

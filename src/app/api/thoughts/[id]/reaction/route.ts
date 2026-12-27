@@ -7,6 +7,7 @@ import { isAuthorEmail } from "@/lib/access";
 import { getNowUnixSeconds } from "@/lib/date-utils";
 import { isAllowedReaction } from "@/lib/reaction-emojis";
 import { queueReactionAlert } from "@/lib/notifications/reaction-notify";
+import { logServerError } from "@/lib/server-error";
 
 /** Readers react; authors see the reactions but do not leave them. */
 async function requireReader() {
@@ -73,7 +74,7 @@ export async function PUT(
     queueReactionAlert({ email, savedAt: now });
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to save reaction:", error);
+    logServerError("Failed to save reaction", error);
     return NextResponse.json(
       { error: "Failed to save reaction" },
       { status: 500 }
@@ -104,7 +105,7 @@ export async function DELETE(
       );
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Failed to remove reaction:", error);
+    logServerError("Failed to remove reaction", error);
     return NextResponse.json(
       { error: "Failed to remove reaction" },
       { status: 500 }

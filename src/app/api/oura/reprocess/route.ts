@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { auth, isSensitiveUser } from "@/lib/auth";
 import { loadActiveConfig, loadBipolarType } from "@/lib/analysis/config";
 import { reprocessAll } from "@/lib/analysis/reprocess";
+import { isCronRequest } from "@/lib/cron-auth";
+import { serverErrorResponse } from "@/lib/server-error";
+import { parseDayRange } from "@/lib/request-input";
 
 export async function POST(request: Request) {
-  const cronAuth = request.headers.get("authorization");
-  const isCron = process.env.CRON_SECRET && cronAuth === `Bearer ${process.env.CRON_SECRET}`;
+  const isCron = isCronRequest(request);
   if (!isCron) {
     const session = await auth();
     if (!session?.user) {
@@ -17,11 +19,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json().catch(() => ({}));
-    const { startDate, endDate } = body as {
-      startDate?: string;
-      endDate?: string;
-    };
+    const range = parseDayRange(await request.json().catch(() => null));
+    if (!range) {
+      return NextResponse.json(
+        { error: "startDate and endDate must be valid YYYY-MM-DD dates" },
+        { status: 400 }
+      );
+    }
+    const { startDate, endDate } = range;
 
     const config = await loadActiveConfig();
     const bipolarType = await loadBipolarType();
@@ -29,10 +34,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    console.error("Reprocess error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return serverErrorResponse("Reprocess error", error);
   }
 }

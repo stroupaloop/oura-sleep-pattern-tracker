@@ -3,6 +3,7 @@ import { auth, isSensitiveUser } from "@/lib/auth";
 import { format, subDays } from "date-fns";
 import { getTodayET } from "@/lib/date-utils";
 import { runOuraSyncPipeline } from "@/lib/oura/sync-pipeline";
+import { serverErrorResponse } from "@/lib/server-error";
 
 export async function POST() {
   const session = await auth();
@@ -30,10 +31,6 @@ export async function POST() {
       })
     );
   } catch (error) {
-    console.error("Manual sync error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return serverErrorResponse("Manual sync error", error);
   }
 }

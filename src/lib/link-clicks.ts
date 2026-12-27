@@ -5,6 +5,7 @@ import { getAuthorEmail } from "@/lib/access";
 import { decideAlert } from "@/lib/visit-alert-policy";
 import { buildLinkClickAlert } from "@/lib/notifications/link-click-alert";
 import { sendEmail } from "@/lib/notifications/email";
+import { logServerError } from "@/lib/server-error";
 
 /** Repeat opens of the same link inside this window share one email. */
 const ALERT_WINDOW_MINUTES = 5;
@@ -100,7 +101,7 @@ export async function loadLinkClickCounts(
     .groupBy(thoughtLinkClicks.thoughtId)
     // Counts are a nicety; a failed read must not take the timeline down.
     .catch((error) => {
-      console.error("Failed to load link click counts:", error);
+      logServerError("Failed to load link click counts", error);
       return null;
     });
   if (!rows) return null;

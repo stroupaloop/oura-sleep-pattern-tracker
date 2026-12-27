@@ -3,12 +3,11 @@ import { format, subDays } from "date-fns";
 import { getTodayET } from "@/lib/date-utils";
 import { notifyOuraConnectionFailure } from "@/lib/notifications/oura-connection-notify";
 import { runOuraSyncPipeline } from "@/lib/oura/sync-pipeline";
+import { isCronRequest } from "@/lib/cron-auth";
+import { serverErrorResponse } from "@/lib/server-error";
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
-
-  if (!process.env.CRON_SECRET || authHeader !== expected) {
+  if (!isCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -28,14 +27,10 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    console.error("Cron sync error:", error);
+    const response = serverErrorResponse("Cron sync error", error, {
+      success: false,
+    });
     await notifyOuraConnectionFailure();
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 }
-    );
+    return response;
   }
 }

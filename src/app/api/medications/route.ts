@@ -9,6 +9,7 @@ import {
   parseMedicationUpdate,
   planMedicationUpdate,
 } from "@/lib/medication-write";
+import { serverErrorResponse } from "@/lib/server-error";
 
 class MedicationMutationError extends Error {
   constructor(
@@ -46,10 +47,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(rows);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("GET /api/medications failed", error);
   }
 }
 
@@ -83,10 +81,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result[0]);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("POST /api/medications failed", error);
   }
 }
 
@@ -272,9 +267,6 @@ export async function PUT(req: NextRequest) {
         { status: 409 }
       );
     }
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverErrorResponse("PUT /api/medications failed", error);
   }
 }

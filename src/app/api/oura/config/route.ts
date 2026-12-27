@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth, isSensitiveUser } from "@/lib/auth";
 import { loadActiveConfig, createConfig, SENSITIVITY_PRESETS } from "@/lib/analysis/config";
+import { serverErrorResponse } from "@/lib/server-error";
+import { parseConfigRequest } from "@/lib/request-input";
 
 export async function GET() {
   const session = await auth();
@@ -15,11 +17,7 @@ export async function GET() {
     const config = await loadActiveConfig();
     return NextResponse.json(config);
   } catch (error) {
-    console.error("Config load error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return serverErrorResponse("Config load error", error);
   }
 }
 
@@ -33,27 +31,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const { preset, notes, ...overrides } = body as {
-      preset?: keyof typeof SENSITIVITY_PRESETS;
-      notes?: string;
-    } & Record<string, unknown>;
-
-    let configOverrides: Record<string, unknown> = {};
-
-    if (preset && preset in SENSITIVITY_PRESETS) {
-      configOverrides = { ...SENSITIVITY_PRESETS[preset] };
+    const parsed = parseConfigRequest(await request.json().catch(() => null));
+    if (!parsed) {
+      return NextResponse.json(
+        { error: "Choose low, medium or high sensitivity" },
+        { status: 400 }
+      );
     }
 
-    configOverrides = { ...configOverrides, ...overrides, notes };
-
-    const config = await createConfig(configOverrides);
+    const config = await createConfig({
+      ...SENSITIVITY_PRESETS[parsed.preset],
+      notes: parsed.notes,
+    });
     return NextResponse.json({ success: true, config });
   } catch (error) {
-    console.error("Config create error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return serverErrorResponse("Config create error", error);
   }
 }

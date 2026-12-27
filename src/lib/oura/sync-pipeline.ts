@@ -9,6 +9,7 @@ import { reprocessAll, type ReprocessResult } from "@/lib/analysis/reprocess";
 import { renewOuraTokenIfDue } from "./client";
 import type { OuraSyncWarning } from "./contracts";
 import { syncDateRange, syncSensitiveDateRange } from "./sync";
+import { logServerError, publicErrorMessage } from "@/lib/server-error";
 
 export type SyncPipelineStep =
   | "private_sync"
@@ -44,10 +45,6 @@ export interface SyncPipelineResult {
   healthSignals: number;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * Syncs a day range from Oura, then recomputes what depends on it. A failed
  * core sync throws, since nothing new arrived; any later step that fails is
@@ -70,8 +67,8 @@ export async function runOuraSyncPipeline(
     try {
       return await task();
     } catch (error) {
-      console.error(`Oura sync step ${step} failed:`, error);
-      failedSteps.push({ step, message: messageOf(error) });
+      logServerError(`Oura sync step ${step} failed`, error);
+      failedSteps.push({ step, message: publicErrorMessage(error) });
       return null;
     }
   };
