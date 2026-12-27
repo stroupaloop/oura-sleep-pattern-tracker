@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { requireUser } from "@/lib/require-user";
 import { db } from "@/lib/db";
 import { oauthTokens, syncLog, users } from "@/lib/db/schema";
+import { logServerError } from "@/lib/server-error";
 import { desc } from "drizzle-orm";
 import {
   auth,
@@ -76,7 +77,7 @@ export default async function SettingsPage() {
     showDetection ? loadActiveConfig() : null,
     isAdmin
       ? loadFallbackSetting().catch((error) => {
-          console.error("Failed to load the automatic thought switch:", error);
+          logServerError("Failed to load the automatic thought switch", error);
           return null;
         })
       : null,

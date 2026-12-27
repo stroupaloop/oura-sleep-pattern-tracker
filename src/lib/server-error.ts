@@ -3,6 +3,12 @@ import { describeOuraError } from "@/lib/oura/contracts";
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 
+function redactContacts(text: string): string {
+  return text
+    .replace(/[^\s"'<>(),:=]+@[^\s"'<>(),]+/g, "[email]")
+    .replace(/\+\d{8,15}\b/g, "[phone]");
+}
+
 /**
  * Failed database queries carry their values (notes, moods, addresses) after
  * the first line of the message, so only that line and the call sites are
@@ -16,7 +22,25 @@ export function logServerError(label: string, error: unknown): void {
           .filter((line) => /^\s+at .+:\d+:\d+\)?$/.test(line))
           .slice(0, 6)
       : [];
-  console.error([`${label}: ${describeOuraError(error)}`, ...frames].join("\n"));
+  console.error(
+    [`${label}: ${redactContacts(describeOuraError(error))}`, ...frames].join("\n")
+  );
+}
+
+/**
+ * Auth.js wraps the original failure in `cause.err`, and its own logger prints
+ * that in full, including the values of a failed query.
+ */
+export function logAuthError(error: Error): void {
+  const cause: unknown = error.cause;
+  const original =
+    cause !== null && typeof cause === "object" && "err" in cause
+      ? cause.err
+      : null;
+  logServerError(
+    `Auth error (${error.name})`,
+    original instanceof Error ? original : error
+  );
 }
 
 /** Oura errors are written to be shown; anything else could expose internals. */
