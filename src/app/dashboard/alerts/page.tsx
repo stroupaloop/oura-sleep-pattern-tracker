@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { ChevronDown, CircleCheck, History } from "lucide-react";
 import { db } from "@/lib/db";
 import {
@@ -246,6 +247,7 @@ export default async function AlertsPage({
 }: {
   searchParams?: Promise<RangeParams>;
 } = {}) {
+  await requireUser();
   const params = (await searchParams) ?? {};
   const [allEpisodes, allAnalysis, moodRows, config, bipolarType] =
     await Promise.all([

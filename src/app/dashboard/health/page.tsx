@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import Link from "next/link";
 import { auth, isSensitiveUser } from "@/lib/auth";
 import { loadDailyLog } from "@/lib/daily-log-data";
@@ -22,6 +23,7 @@ export default async function HealthPage({
 }: {
   searchParams?: Promise<RangeParams>;
 } = {}) {
+  await requireUser();
   const params = (await searchParams) ?? {};
   const today = getTodayET();
   // The range sets the trend charts; last night and the pattern check do not follow it.

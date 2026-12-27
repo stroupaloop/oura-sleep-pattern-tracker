@@ -6,6 +6,7 @@ import HealthPage from "./page";
 
 const loadHealthDashboard = vi.hoisted(() => vi.fn());
 
+vi.mock("@/lib/require-user", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/auth", () => ({
   auth: async () => null,
   isSensitiveUser: () => false,

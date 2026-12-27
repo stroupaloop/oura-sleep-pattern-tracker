@@ -15,6 +15,7 @@ import { shiftIsoDay } from "@/lib/date-utils";
 import InsightsPage from "./page";
 import { InsightsTabs } from "./insights-tabs";
 
+vi.mock("@/lib/require-user", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/db", async () => {
   const { createClient } = await import("@libsql/client");
   const { drizzle } = await import("drizzle-orm/libsql");

@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   rows: {} as Record<string, unknown[]>,
 }));
 
+vi.mock("@/lib/require-user", () => ({ requireUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   usePathname: () => "/dashboard/alerts",
