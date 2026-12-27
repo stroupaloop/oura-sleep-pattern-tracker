@@ -36,7 +36,7 @@ describe("buildReactionAlert", () => {
     expect(alert.text).toContain("your youtube.com link");
     expect(alert.html).toContain("miss &lt;you&gt;");
     expect(alert.html).not.toContain("<you>");
-    expect(alert.text.endsWith("https://example.com")).toBe(true);
+    expect(alert.text.split(/\s+/).at(-1)).toBe("https://example.com");
   });
 
   it("trims a long note", () => {
