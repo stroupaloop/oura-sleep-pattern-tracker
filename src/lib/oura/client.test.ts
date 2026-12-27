@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OuraRequestError } from "./contracts";
+import { decryptOuraToken, encryptOuraToken } from "./token-crypto";
 
 type TokenRow = {
   id: number;
@@ -107,12 +108,31 @@ function jsonResponse(
   });
 }
 
+function storedTokens() {
+  const { accessToken, refreshToken } = mocks.token;
+  expect(accessToken).toMatch(/^enc:v1:/);
+  expect(refreshToken).toMatch(/^enc:v1:/);
+  return {
+    accessToken: decryptOuraToken("access_token", accessToken),
+    refreshToken: decryptOuraToken("refresh_token", refreshToken),
+  };
+}
+
+function encryptStoredRow() {
+  mocks.token = {
+    ...mocks.token,
+    accessToken: encryptOuraToken("access_token", mocks.token.accessToken),
+    refreshToken: encryptOuraToken("refresh_token", mocks.token.refreshToken),
+  };
+}
+
 function authorization(init?: RequestInit): string | null {
   return new Headers(init?.headers).get("Authorization");
 }
 
 beforeEach(() => {
   vi.resetModules();
+  vi.stubEnv("OURA_TOKEN_KEY", Buffer.alloc(32, 7).toString("base64"));
   mocks.token = {
     id: 1,
     accessToken: "old-access",
@@ -139,6 +159,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("Oura authenticated client", () => {
@@ -441,8 +462,10 @@ describe("Oura authenticated client", () => {
 
     expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(mocks.update).toHaveBeenCalledTimes(2);
-    expect(mocks.token.accessToken).toBe("new-access");
-    expect(mocks.token.refreshToken).toBe("new-refresh");
+    expect(storedTokens()).toEqual({
+      accessToken: "new-access",
+      refreshToken: "new-refresh",
+    });
   });
 
   it("retries only the failed page during pagination", async () => {
@@ -559,8 +582,10 @@ describe("Oura authenticated client", () => {
       token_type: "bearer",
     });
     await expect(oldGenerationRequest).resolves.toEqual({ id: "synthetic" });
-    expect(mocks.token.accessToken).toBe("latest-access");
-    expect(mocks.token.refreshToken).toBe("latest-refresh");
+    expect(storedTokens()).toEqual({
+      accessToken: "latest-access",
+      refreshToken: "latest-refresh",
+    });
   });
 });
 
@@ -582,7 +607,7 @@ describe("renewOuraTokenIfDue", () => {
 
     await expect(renewOuraTokenIfDue()).resolves.toBe("renewed");
     expect(mocks.refreshAccessToken).toHaveBeenCalledWith("old-refresh");
-    expect(mocks.token).toMatchObject({
+    expect(storedTokens()).toEqual({
       accessToken: "new-access",
       refreshToken: "new-refresh",
     });
@@ -616,5 +641,80 @@ describe("renewOuraTokenIfDue", () => {
 
     await expect(renewOuraTokenIfDue()).resolves.toBe("expired");
     expect(mocks.refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("encrypts a plain stored pair without refreshing it", async () => {
+    mocks.token.expiresAt = nowSeconds() + 10 * DAY;
+    mocks.fetch.mockResolvedValue(jsonResponse({ id: "synthetic" }));
+    const { ouraFetchSingle, renewOuraTokenIfDue } = await import("./client");
+
+    await expect(renewOuraTokenIfDue()).resolves.toBe("not_due");
+    expect(storedTokens()).toEqual({
+      accessToken: "old-access",
+      refreshToken: "old-refresh",
+    });
+    await expect(renewOuraTokenIfDue()).resolves.toBe("not_due");
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.refreshAccessToken).not.toHaveBeenCalled();
+
+    await ouraFetchSingle("v2/usercollection/personal_info");
+    expect(authorization(mocks.fetch.mock.calls[0][1])).toBe("Bearer old-access");
+  });
+
+  it("does not overwrite a refresh that lands while encrypting", async () => {
+    mocks.token.expiresAt = nowSeconds() + 10 * DAY;
+    mocks.casWinner = {
+      ...mocks.token,
+      accessToken: "winner-access",
+      refreshToken: "winner-refresh",
+    };
+    const { renewOuraTokenIfDue } = await import("./client");
+
+    await expect(renewOuraTokenIfDue()).resolves.toBe("not_due");
+    expect(mocks.token.refreshToken).toBe("winner-refresh");
+  });
+
+  it("renews from an encrypted pair", async () => {
+    mocks.token.expiresAt = nowSeconds() + 3 * DAY;
+    encryptStoredRow();
+    const { renewOuraTokenIfDue } = await import("./client");
+
+    await expect(renewOuraTokenIfDue()).resolves.toBe("renewed");
+    expect(mocks.refreshAccessToken).toHaveBeenCalledWith("old-refresh");
+    expect(storedTokens().refreshToken).toBe("new-refresh");
+  });
+
+  it("keeps the new pair when the row is encrypted mid-refresh", async () => {
+    mocks.token.expiresAt = nowSeconds() + 3 * DAY;
+    mocks.refreshAccessToken.mockImplementation(async () => {
+      encryptStoredRow();
+      return {
+        access_token: "new-access",
+        refresh_token: "new-refresh",
+        expires_in: 3600,
+        token_type: "bearer",
+      };
+    });
+    const { renewOuraTokenIfDue } = await import("./client");
+
+    await expect(renewOuraTokenIfDue()).resolves.toBe("renewed");
+    expect(mocks.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(storedTokens()).toEqual({
+      accessToken: "new-access",
+      refreshToken: "new-refresh",
+    });
+  });
+
+  it("does not spend the refresh token when the key is missing", async () => {
+    vi.stubEnv("OURA_TOKEN_KEY", "");
+    mocks.token.expiresAt = nowSeconds() + 3 * DAY;
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { renewOuraTokenIfDue } = await import("./client");
+
+    await expect(renewOuraTokenIfDue()).resolves.toBe("failed");
+    expect(mocks.refreshAccessToken).not.toHaveBeenCalled();
+    expect(mocks.token.refreshToken).toBe("old-refresh");
+    expect(String(errors.mock.calls[0][0])).toContain("OURA_TOKEN_KEY");
+    errors.mockRestore();
   });
 });

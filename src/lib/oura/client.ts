@@ -8,6 +8,12 @@ import {
   parseGrantedOuraScopes,
   parseOuraCollectionResponse,
 } from "./contracts";
+import {
+  assertOuraTokenKey,
+  decryptOuraToken,
+  encryptOuraToken,
+  isEncryptedOuraToken,
+} from "./token-crypto";
 
 const BASE_URL = "https://api.ouraring.com";
 const REFRESH_RECOVERY_DELAYS_MS = [0, 100, 250, 500, 1000, 1500];
@@ -15,7 +21,9 @@ const PERSIST_RETRY_DELAYS_MS = [0, 100, 250, 500, 1000];
 const EXPIRY_MARGIN_SECONDS = 300;
 const RENEW_WITHIN_SECONDS = 7 * 24 * 60 * 60;
 
-type StoredOuraToken = typeof oauthTokens.$inferSelect;
+type OuraTokenRow = typeof oauthTokens.$inferSelect;
+/** Tokens in the clear, plus the row's stored refresh token for safe updates. */
+type StoredOuraToken = OuraTokenRow & { storedRefreshToken: string };
 type RefreshedOuraToken = Awaited<ReturnType<typeof refreshAccessToken>>;
 
 export interface OuraFetchOptions {
@@ -27,7 +35,38 @@ const refreshFlights = new Map<string, Promise<string>>();
 async function loadToken(): Promise<StoredOuraToken> {
   const tokens = await db.select().from(oauthTokens).limit(1);
   if (tokens.length === 0) throw new Error("No Oura tokens found");
-  return tokens[0];
+  const row = tokens[0];
+  return {
+    ...row,
+    accessToken: decryptOuraToken("access_token", row.accessToken),
+    refreshToken: decryptOuraToken("refresh_token", row.refreshToken),
+    storedRefreshToken: row.refreshToken,
+  };
+}
+
+/**
+ * Encrypts a row stored before encryption was added. The update applies only
+ * if the row is unchanged, so it can't overwrite a refresh. Never throws.
+ */
+async function encryptStoredTokenIfPlain(token: StoredOuraToken) {
+  if (isEncryptedOuraToken(token.storedRefreshToken)) return;
+  try {
+    await db
+      .update(oauthTokens)
+      .set({
+        accessToken: encryptOuraToken("access_token", token.accessToken),
+        refreshToken: encryptOuraToken("refresh_token", token.refreshToken),
+      })
+      .where(
+        and(
+          eq(oauthTokens.id, token.id),
+          eq(oauthTokens.refreshToken, token.storedRefreshToken)
+        )
+      )
+      .returning({ id: oauthTokens.id });
+  } catch (error) {
+    console.error(`Oura token encryption failed: ${describeOuraError(error)}`);
+  }
 }
 
 /** The scopes the stored connection was granted, or null when unrecorded. */
@@ -63,6 +102,12 @@ async function persistRefreshedToken(
   refreshed: RefreshedOuraToken
 ): Promise<string | null> {
   let lastError: unknown = null;
+  let storedRefreshToken = snapshot.storedRefreshToken;
+  const accessToken = encryptOuraToken("access_token", refreshed.access_token);
+  const refreshToken = encryptOuraToken(
+    "refresh_token",
+    refreshed.refresh_token
+  );
 
   for (const delay of PERSIST_RETRY_DELAYS_MS) {
     if (delay > 0) {
@@ -73,8 +118,8 @@ async function persistRefreshedToken(
       const updated = await db
         .update(oauthTokens)
         .set({
-          accessToken: refreshed.access_token,
-          refreshToken: refreshed.refresh_token,
+          accessToken,
+          refreshToken,
           expiresAt: now + refreshed.expires_in,
           scope: resolveOuraScope(refreshed.scope, snapshot.scope),
           updatedAt: now,
@@ -82,12 +127,15 @@ async function persistRefreshedToken(
         .where(
           and(
             eq(oauthTokens.id, snapshot.id),
-            eq(oauthTokens.refreshToken, snapshot.refreshToken)
+            eq(oauthTokens.refreshToken, storedRefreshToken)
           )
         )
-        .returning({ accessToken: oauthTokens.accessToken });
+        .returning({ id: oauthTokens.id });
+      if (updated.length > 0) return refreshed.access_token;
 
-      return updated[0]?.accessToken ?? null;
+      const latest = await loadToken();
+      if (latest.refreshToken !== snapshot.refreshToken) return null;
+      storedRefreshToken = latest.storedRefreshToken;
     } catch (error) {
       lastError = error;
     }
@@ -99,6 +147,7 @@ async function persistRefreshedToken(
 async function refreshStoredAccessToken(
   snapshot: StoredOuraToken
 ): Promise<string> {
+  assertOuraTokenKey();
   let refreshed: RefreshedOuraToken;
   try {
     refreshed = await refreshAccessToken(snapshot.refreshToken);
@@ -187,7 +236,10 @@ export async function renewOuraTokenIfDue(): Promise<OuraTokenRenewal> {
   try {
     const token = await loadToken();
     const now = Math.floor(Date.now() / 1000);
-    if (token.expiresAt > now + RENEW_WITHIN_SECONDS) return "not_due";
+    if (token.expiresAt > now + RENEW_WITHIN_SECONDS) {
+      await encryptStoredTokenIfPlain(token);
+      return "not_due";
+    }
     if (token.expiresAt <= now + EXPIRY_MARGIN_SECONDS) return "expired";
     await refreshAccessTokenOnce(token);
     return "renewed";
