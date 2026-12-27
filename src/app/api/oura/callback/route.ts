@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth, isSensitiveUser } from "@/lib/auth";
 import { exchangeCodeForTokens, resolveOuraScope } from "@/lib/oura/oauth";
+import { encryptOuraToken } from "@/lib/oura/token-crypto";
 import { db } from "@/lib/db";
 import { oauthTokens } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -48,8 +49,8 @@ export async function GET(request: NextRequest) {
     const now = Math.floor(Date.now() / 1000);
 
     const values = {
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
+      accessToken: encryptOuraToken("access_token", tokens.access_token),
+      refreshToken: encryptOuraToken("refresh_token", tokens.refresh_token),
       expiresAt: now + tokens.expires_in,
       scope: resolveOuraScope(grantedScope, tokens.scope),
       updatedAt: now,

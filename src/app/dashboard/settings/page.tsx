@@ -51,7 +51,10 @@ function savedPresetOf(config: DetectionConfigValues): SensitivityPreset | null 
 export default async function SettingsPage() {
   await requireUser();
   const session = await auth();
-  const tokens = await db.select().from(oauthTokens).limit(1);
+  const tokens = await db
+    .select({ expiresAt: oauthTokens.expiresAt, scope: oauthTokens.scope })
+    .from(oauthTokens)
+    .limit(1);
   const isConnected = tokens.length > 0;
   const tokenExpiry = isConnected
     ? new Date(tokens[0].expiresAt * 1000)
