@@ -31,9 +31,13 @@ function render(
   );
 }
 
+function textOf(html: string): string {
+  return html.split(/<[^>]+>/).join("");
+}
+
 function checkedOptions(html: string): string[] {
   return [...html.matchAll(/role="radio" aria-checked="true"[^>]*>(.*?)<\/button>/g)].map(
-    (match) => match[1].replace(/<[^>]+>/g, "")
+    (match) => textOf(match[1])
   );
 }
 
@@ -43,7 +47,7 @@ describe("DateRangeSelector", () => {
     expect(html).toContain('role="radiogroup"');
     expect(html).toContain('aria-label="Date range"');
     const labels = [...html.matchAll(/role="radio"[^>]*>(.*?)<\/button>/g)].map((m) =>
-      m[1].replace(/<[^>]+>/g, "")
+      textOf(m[1])
     );
     expect(labels).toEqual([
       "14d14 days",
