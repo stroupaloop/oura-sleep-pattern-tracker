@@ -21,6 +21,38 @@ export function isLikelyBot(userAgent: string | null): boolean {
   return BOT_PATTERNS.some((pattern) => ua.includes(pattern));
 }
 
+/** Visits kept per hour from people who are not signed in: in all, and per IP. */
+export const ANONYMOUS_VISITS_PER_HOUR = 500;
+export const ANONYMOUS_VISITS_PER_IP_PER_HOUR = 60;
+/** Alerts per hour for people who are not signed in: in all, and per IP. */
+export const ANONYMOUS_ALERTS_PER_HOUR = 10;
+export const ANONYMOUS_ALERTS_PER_IP_PER_HOUR = 3;
+
+export interface AnonymousTraffic {
+  visits: number;
+  visitsFromIp: number;
+  alerts: number;
+  alertsFromIp: number;
+}
+
+/**
+ * The per-visitor throttle trusts a cookie the client can drop, so these limits
+ * are what stop a script from filling the table or the author's inbox.
+ */
+export function limitAnonymousTraffic(traffic: AnonymousTraffic): {
+  record: boolean;
+  alert: boolean;
+} {
+  return {
+    record:
+      traffic.visits < ANONYMOUS_VISITS_PER_HOUR &&
+      traffic.visitsFromIp < ANONYMOUS_VISITS_PER_IP_PER_HOUR,
+    alert:
+      traffic.alerts < ANONYMOUS_ALERTS_PER_HOUR &&
+      traffic.alertsFromIp < ANONYMOUS_ALERTS_PER_IP_PER_HOUR,
+  };
+}
+
 export type AlertSkipReason =
   | "disabled"
   | "author"

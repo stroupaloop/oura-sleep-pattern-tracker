@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { siteVisits } from "@/lib/db/schema";
 import { auth } from "@/lib/auth";
 import { getAuthorEmail, isAuthorEmail } from "@/lib/access";
 import { getTodayET } from "@/lib/date-utils";
-import { decideAlert, isProductionDeployment } from "@/lib/visit-alert-policy";
+import {
+  decideAlert,
+  isProductionDeployment,
+  limitAnonymousTraffic,
+} from "@/lib/visit-alert-policy";
 import { buildVisitAlert } from "@/lib/notifications/visit-alert";
 import { sendEmail } from "@/lib/notifications/email";
 
@@ -55,6 +59,25 @@ function alertWindowMinutes(): number {
   return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_WINDOW_MINUTES;
 }
 
+async function anonymousTraffic(ip: string | null, now: number) {
+  const fromIp = ip === null ? sql`0` : sql`${siteVisits.ip} = ${ip}`;
+  const [row] = await db
+    .select({
+      visits: sql<number>`count(*)`,
+      visitsFromIp: sql<number>`coalesce(sum(${fromIp}), 0)`,
+      alerts: sql<number>`coalesce(sum(${siteVisits.alerted}), 0)`,
+      alertsFromIp: sql<number>`coalesce(sum(${siteVisits.alerted} = 1 and ${fromIp}), 0)`,
+    })
+    .from(siteVisits)
+    .where(and(gt(siteVisits.createdAt, now - 3600), eq(siteVisits.isAuthed, 0)));
+  return {
+    visits: Number(row?.visits ?? 0),
+    visitsFromIp: Number(row?.visitsFromIp ?? 0),
+    alerts: Number(row?.alerts ?? 0),
+    alertsFromIp: Number(row?.alertsFromIp ?? 0),
+  };
+}
+
 export async function POST(req: NextRequest) {
   if (!trackingEnabled()) {
     return NextResponse.json({ tracked: false, reason: "disabled" });
@@ -89,6 +112,12 @@ export async function POST(req: NextRequest) {
     const userAgent = clean(headers.get("user-agent"), 1024);
     const now = Math.floor(Date.now() / 1000);
 
+    const ip = clean(firstHeaderValue(headers.get("x-forwarded-for")), 64);
+    const limits = isAuthed
+      ? { record: true, alert: true }
+      : limitAnonymousTraffic(await anonymousTraffic(ip, now));
+    if (!limits.record) return response;
+
     const [priorStats, lastAlerted] = await Promise.all([
       db
         .select({ visits: sql<number>`count(*)` })
@@ -107,7 +136,7 @@ export async function POST(req: NextRequest) {
     ]);
 
     const decision = decideAlert({
-      enabled: alertsEnabled(),
+      enabled: alertsEnabled() && limits.alert,
       isAuthor: isAuthorEmail(email),
       userAgent,
       lastAlertedAt: lastAlerted,
@@ -121,7 +150,7 @@ export async function POST(req: NextRequest) {
       path,
       email,
       isAuthed: isAuthed ? 1 : 0,
-      ip: firstHeaderValue(headers.get("x-forwarded-for")),
+      ip,
       city: clean(headers.get("x-vercel-ip-city"), 128),
       region: clean(headers.get("x-vercel-ip-country-region"), 128),
       country: clean(headers.get("x-vercel-ip-country"), 8),

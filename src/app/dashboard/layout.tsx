@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth, isSensitiveUser } from "@/lib/auth";
-import { isAuthorEmail } from "@/lib/access";
+import { isAdminEmail, isAuthorEmail } from "@/lib/access";
 import { MobileNav } from "@/components/mobile-nav";
 import { VisitBeacon } from "@/components/thoughts/visit-beacon";
 import { db } from "@/lib/db";
@@ -71,7 +71,7 @@ export default async function DashboardLayout({
       {trackVisits && <VisitBeacon />}
       <header className="border-b px-4 md:px-6 py-3 flex items-center justify-between print:hidden">
         <div className="flex min-w-0 items-center gap-2">
-          <MobileNav email={session.user.email} isSensitive={sensitive} />
+          <MobileNav email={session.user.email} isSensitive={sensitive} isAdmin={isAdminEmail(session.user.email)} />
           <div className="min-w-0">
             <Link href="/dashboard" className="block truncate font-semibold">
               🦥 Slothie&apos;s Bipolar Tracker

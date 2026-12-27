@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { db } from "@/lib/db";
 import {
   sleepPeriods,
@@ -29,6 +30,7 @@ import { NIGHT_SLEEP_TYPES } from "@/lib/oura/main-sleep";
 import { PageHeader } from "@/components/page-header";
 
 export default async function SleepPage() {
+  await requireUser();
   const today = getTodayET();
   const periodsFrom = shiftIsoDay(today, -SLEEP_PAGE_LOOKBACK_DAYS) ?? today;
   const [

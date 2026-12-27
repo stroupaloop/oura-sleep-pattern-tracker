@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { requireUser } from "@/lib/require-user";
 import { generateReport } from "@/lib/reports/generate";
 import { PrintReportButton, ReportView } from "./report-view";
 import { getTodayET } from "@/lib/date-utils";
@@ -18,6 +19,7 @@ interface Props {
 const RANGE_PRESETS = presetsFor(["7d", "14d", "30d", "90d", "180d", "1y"]);
 
 export default async function ReportsPage({ searchParams }: Props) {
+  await requireUser();
   const params = await searchParams;
   const today = getTodayET();
   // Reports have always read ?start= and ?end=; those still work.

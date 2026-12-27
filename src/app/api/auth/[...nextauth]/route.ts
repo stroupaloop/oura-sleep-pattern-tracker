@@ -12,14 +12,7 @@ function authErrorResponse(method: "GET" | "POST", error: unknown) {
   }
 
   return new Response(
-    JSON.stringify(
-      isProduction
-        ? { error: "Authentication request failed" }
-        : {
-            error: error instanceof Error ? error.message : String(error),
-            stack: error instanceof Error ? error.stack : undefined,
-          }
-    ),
+    JSON.stringify({ error: "Authentication request failed" }),
     {
       status: 500,
       headers: {

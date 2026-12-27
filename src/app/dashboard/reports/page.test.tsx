@@ -4,6 +4,7 @@ import ReportsPage from "./page";
 
 const generateReport = vi.hoisted(() => vi.fn(async () => ({})));
 
+vi.mock("@/lib/require-user", () => ({ requireUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/dashboard/reports",
